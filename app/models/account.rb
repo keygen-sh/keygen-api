@@ -76,7 +76,19 @@ class Account < ApplicationRecord
   tracks_nested_attributes_for :plan
 
   encrypts :ed25519_private_key
+  LEGACY_SIGNATURE_ALGORITHM = 'ed25519'
+  SIGNATURE_ALGORITHMS       = %w[
+    ed25519
+    rsa-pss-sha256
+    rsa-sha256
+    ecdsa-p256
+    ecdsa-p384
+    ml-dsa-87
+  ].freeze
+
+  encrypts :ecdsa_p384_private_key
   encrypts :ecdsa_private_key
+  encrypts :ml_dsa_private_key
   encrypts :private_key
   encrypts :secret_key
 
@@ -94,6 +106,20 @@ class Account < ApplicationRecord
   before_create :generate_rsa_keys!
   before_create :generate_ed25519_keys!
   before_create :generate_ecdsa_keys!
+  before_create :generate_ecdsa_p384_keys!
+  before_create :generate_ml_dsa_keys!, if: -> { Keygen.ml_dsa? }
+
+  # NOTE(ezekg) Accounts that haven't been seeded yet, e.g. accounts created before the
+  #             runtime supported ml-dsa, obtain a keypair when they explicitly opt in.
+  before_update :generate_ecdsa_p384_keys!,
+    if: -> { will_save_change_to_signature_algorithm? && signature_algorithm == 'ecdsa-p384' && ecdsa_p384_private_key.nil? }
+
+  before_update :generate_ml_dsa_keys!,
+    if: -> { will_save_change_to_signature_algorithm? && signature_algorithm == 'ml-dsa-87' && ml_dsa_private_key.nil? && Keygen.ml_dsa? }
+
+  # NOTE(ezekg) Only new accounts default to a cnsa 2.0 algorithm. Existing accounts have
+  #             a nil signature algorithm, which retains the legacy defaults.
+  before_create -> { self.signature_algorithm ||= Keygen.ml_dsa? ? 'ml-dsa-87' : 'ecdsa-p384' }
 
   after_commit :clear_cache!,
     on: %i[update destroy]
@@ -121,6 +147,20 @@ class Account < ApplicationRecord
       message: 'unsupported version',
       in: RequestMigrations.supported_versions,
     }
+
+  # NOTE(ezekg) cached accounts may predate the column during a deploy
+  validates :signature_algorithm,
+    if: -> { has_attribute?(:signature_algorithm) },
+    allow_nil: true,
+    inclusion: {
+      message: 'unsupported signature algorithm',
+      in: SIGNATURE_ALGORITHMS,
+    }
+
+  validate if: -> { has_attribute?(:signature_algorithm) && signature_algorithm_changed? && signature_algorithm == 'ml-dsa-87' } do
+    errors.add :signature_algorithm, :not_supported, message: 'unsupported signature algorithm (ml-dsa requires openssl >= 3.5)' unless
+      Keygen.ml_dsa?
+  end
 
   validate on: %i[create], if: -> { id_before_type_cast.present? } do
     errors.add :id, :invalid, message: 'must be a valid UUID' if
@@ -196,6 +236,40 @@ class Account < ApplicationRecord
 
   def email
     admins.last.email
+  end
+
+  # the account's default signature algorithm when one isn't explicitly requested, e.g.
+  # for response signatures, license and machine files, and new webhook endpoints
+  def default_signature_algorithm
+    # NOTE(ezekg) cached accounts may predate the column during a deploy
+    return LEGACY_SIGNATURE_ALGORITHM unless
+      has_attribute?(:signature_algorithm)
+
+    return LEGACY_SIGNATURE_ALGORITHM unless
+      signature_algorithm.present?
+
+    return signature_algorithm if
+      supports_signature_algorithm?(signature_algorithm)
+
+    # NOTE(ezekg) never downgrade from ml-dsa to a non-cnsa algorithm unless we have to,
+    #             e.g. the runtime lost ml-dsa support after the account opted in
+    return 'ecdsa-p384' if
+      signature_algorithm == 'ml-dsa-87' && supports_signature_algorithm?('ecdsa-p384')
+
+    LEGACY_SIGNATURE_ALGORITHM
+  end
+
+  # whether or not the account is able to sign using the given algorithm, i.e. newer
+  # algorithms may not have a keypair for accounts that haven't been seeded yet
+  def supports_signature_algorithm?(algorithm)
+    case algorithm.to_s.downcase
+    when 'ml-dsa-87'
+      !!(Keygen.ml_dsa? && has_attribute?(:ml_dsa_private_key) && ml_dsa_private_key.present?)
+    when 'ecdsa-p384'
+      !!(has_attribute?(:ecdsa_p384_private_key) && ecdsa_p384_private_key.present?)
+    else
+      algorithm.to_s.downcase.in?(SIGNATURE_ALGORITHMS)
+    end
   end
 
   # TODO(ezekg) Temp attributes for backwards compat during DSA/ECDSA deploy
@@ -451,4 +525,28 @@ class Account < ApplicationRecord
     self.ecdsa_public_key  = ec.public_to_pem
   end
   alias_method :regenerate_ecdsa_keys!, :generate_ecdsa_keys!
+
+  def generate_ecdsa_p384_keys!
+    ec = if ecdsa_p384_private_key.nil?
+           OpenSSL::PKey::EC.generate('secp384r1') # aka nist-p384
+         else
+           OpenSSL::PKey::EC.new(ecdsa_p384_private_key)
+         end
+
+    self.ecdsa_p384_private_key = ec.private_to_pem
+    self.ecdsa_p384_public_key  = ec.public_to_pem
+  end
+  alias_method :regenerate_ecdsa_p384_keys!, :generate_ecdsa_p384_keys!
+
+  def generate_ml_dsa_keys!
+    key = if ml_dsa_private_key.nil?
+            OpenSSL::PKey.generate_key('ML-DSA-87')
+          else
+            OpenSSL::PKey.read(ml_dsa_private_key)
+          end
+
+    self.ml_dsa_private_key = key.private_to_pem
+    self.ml_dsa_public_key  = key.public_to_pem
+  end
+  alias_method :regenerate_ml_dsa_keys!, :generate_ml_dsa_keys!
 end

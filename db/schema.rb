@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_10_160000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_02_170200) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "btree_gin"
   enable_extension "pg_catalog.plpgsql"
@@ -33,6 +33,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_10_160000) do
     t.string "cname"
     t.datetime "created_at", precision: nil, null: false
     t.string "domain"
+    t.text "ecdsa_p384_private_key"
+    t.text "ecdsa_p384_public_key"
     t.text "ecdsa_private_key"
     t.text "ecdsa_public_key"
     t.text "ed25519_private_key"
@@ -42,12 +44,15 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_10_160000) do
     t.datetime "last_prompt_for_review_sent_at", precision: nil
     t.datetime "last_request_limit_exceeded_sent_at", precision: nil
     t.datetime "last_trial_will_end_sent_at", precision: nil
+    t.text "ml_dsa_private_key"
+    t.text "ml_dsa_public_key"
     t.string "name"
     t.uuid "plan_id"
     t.text "private_key"
     t.boolean "protected", default: false
     t.text "public_key"
     t.text "secret_key"
+    t.string "signature_algorithm"
     t.datetime "slack_accepted_at"
     t.string "slack_channel_id"
     t.datetime "slack_invited_at"

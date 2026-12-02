@@ -201,6 +201,14 @@ RSpec.configure do |config|
     end
   end
 
+  config.around :each, :only_ml_dsa do |example|
+    if Keygen.ml_dsa?
+      example.run
+    else
+      skip 'skipped without ML-DSA (requires OpenSSL >= 3.5)'
+    end
+  end
+
   # disable implicit transaction for cleaning up after tests (mainly to facilitate threading)
   config.around :each, :skip_transaction_cleaner do |example|
     DatabaseCleaner[:active_record].strategy = [:truncation, except: %w[event_types permissions]]
