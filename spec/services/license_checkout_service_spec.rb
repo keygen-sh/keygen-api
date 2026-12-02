@@ -141,14 +141,44 @@ describe LicenseCheckoutService do
   end
 
   %w[
+    aes-256-gcm+ecdsa-p384
     aes-256-gcm+ed25519
     aes-256-gcm+rsa-pss-sha256
     aes-256-gcm+rsa-sha256
+    base64+ecdsa-p384
     base64+ed25519
     base64+rsa-pss-sha256
     base64+rsa-sha256
   ].each do |algorithm|
     context "when the algorithm is #{algorithm}" do
+      let(:license) { create(:license, account:) }
+
+      it 'should have a correct algorithm' do
+        license_file = LicenseCheckoutService.call(
+          algorithm:,
+          account:,
+          license:,
+        )
+
+        cert    = license_file.certificate
+        payload = cert.delete_prefix("-----BEGIN LICENSE FILE-----\n")
+                      .delete_suffix("-----END LICENSE FILE-----\n")
+
+        dec  = Base64.decode64(payload)
+        json = JSON.parse(dec)
+
+        expect(json).to include(
+          'alg' => algorithm,
+        )
+      end
+    end
+  end
+
+  %w[
+    aes-256-gcm+ml-dsa-87
+    base64+ml-dsa-87
+  ].each do |algorithm|
+    context "when the algorithm is #{algorithm}", :only_ml_dsa do
       let(:license) { create(:license, account:) }
 
       it 'should have a correct algorithm' do
@@ -594,6 +624,214 @@ describe LicenseCheckoutService do
     end
   end
 
+  %w[
+    ECDSA_P384_SIGN
+  ].each do |scheme|
+    context "when the signing scheme is #{scheme}" do
+      let(:policy) { create(:policy, scheme.downcase.to_sym, account: account) }
+      let(:license) { create(:license, policy: policy, account: account) }
+
+      context 'when the license file is not encrypted' do
+        it 'should have a correct algorithm' do
+          license_file = LicenseCheckoutService.call(
+            account: account,
+            license: license,
+          )
+
+          cert    = license_file.certificate
+          payload = cert.delete_prefix("-----BEGIN LICENSE FILE-----\n")
+                        .delete_suffix("-----END LICENSE FILE-----\n")
+
+          dec  = Base64.decode64(payload)
+          json = JSON.parse(dec)
+
+          expect(json).to include(
+            'alg' => 'base64+ecdsa-p384'
+          )
+        end
+
+        it 'should sign the encoded payload' do
+          license_file = LicenseCheckoutService.call(
+            account: account,
+            license: license,
+          )
+
+          cert    = license_file.certificate
+          payload = cert.delete_prefix("-----BEGIN LICENSE FILE-----\n")
+                        .delete_suffix("-----END LICENSE FILE-----\n")
+
+          dec  = Base64.decode64(payload)
+          json = JSON.parse(dec)
+
+          enc       = json.fetch('enc')
+          sig       = json.fetch('sig')
+          sig_bytes = Base64.strict_decode64(sig)
+
+          pub_key = OpenSSL::PKey::EC.new(account.ecdsa_p384_public_key)
+          digest  = OpenSSL::Digest::SHA384.new
+          verify  = -> {
+            pub_key.verify(digest, sig_bytes, "license/#{enc}")
+          }
+
+          expect { verify.call }.to_not raise_error
+          expect(verify.call).to be true
+        end
+      end
+
+      context 'when the license file is encrypted' do
+        it 'should have a correct algorithm' do
+          license_file = LicenseCheckoutService.call(
+            account: account,
+            license: license,
+            encrypt: true,
+          )
+
+          cert    = license_file.certificate
+          payload = cert.delete_prefix("-----BEGIN LICENSE FILE-----\n")
+                        .delete_suffix("-----END LICENSE FILE-----\n")
+
+          dec  = Base64.decode64(payload)
+          json = JSON.parse(dec)
+
+          expect(json).to include(
+            'alg' => 'aes-256-gcm+ecdsa-p384'
+          )
+        end
+
+        it 'should sign the encrypted payload' do
+          license_file = LicenseCheckoutService.call(
+            account: account,
+            license: license,
+            encrypt: true,
+          )
+
+          cert    = license_file.certificate
+          payload = cert.delete_prefix("-----BEGIN LICENSE FILE-----\n")
+                        .delete_suffix("-----END LICENSE FILE-----\n")
+
+          dec  = Base64.decode64(payload)
+          json = JSON.parse(dec)
+
+          enc       = json.fetch('enc')
+          sig       = json.fetch('sig')
+          sig_bytes = Base64.strict_decode64(sig)
+
+          pub_key = OpenSSL::PKey::EC.new(account.ecdsa_p384_public_key)
+          digest  = OpenSSL::Digest::SHA384.new
+          verify  = -> {
+            pub_key.verify(digest, sig_bytes, "license/#{enc}")
+          }
+
+          expect { verify.call }.to_not raise_error
+          expect(verify.call).to be true
+        end
+      end
+    end
+  end
+
+  %w[
+    ML_DSA_87_SIGN
+  ].each do |scheme|
+    context "when the signing scheme is #{scheme}", :only_ml_dsa do
+      let(:policy) { create(:policy, scheme.downcase.to_sym, account: account) }
+      let(:license) { create(:license, policy: policy, account: account) }
+
+      context 'when the license file is not encrypted' do
+        it 'should have a correct algorithm' do
+          license_file = LicenseCheckoutService.call(
+            account: account,
+            license: license,
+          )
+
+          cert    = license_file.certificate
+          payload = cert.delete_prefix("-----BEGIN LICENSE FILE-----\n")
+                        .delete_suffix("-----END LICENSE FILE-----\n")
+
+          dec  = Base64.decode64(payload)
+          json = JSON.parse(dec)
+
+          expect(json).to include(
+            'alg' => 'base64+ml-dsa-87'
+          )
+        end
+
+        it 'should sign the encoded payload' do
+          license_file = LicenseCheckoutService.call(
+            account: account,
+            license: license,
+          )
+
+          cert    = license_file.certificate
+          payload = cert.delete_prefix("-----BEGIN LICENSE FILE-----\n")
+                        .delete_suffix("-----END LICENSE FILE-----\n")
+
+          dec  = Base64.decode64(payload)
+          json = JSON.parse(dec)
+
+          enc       = json.fetch('enc')
+          sig       = json.fetch('sig')
+          sig_bytes = Base64.strict_decode64(sig)
+
+          pub_key = OpenSSL::PKey.read(account.ml_dsa_public_key)
+          verify  = -> {
+            pub_key.verify(nil, sig_bytes, "license/#{enc}")
+          }
+
+          expect { verify.call }.to_not raise_error
+          expect(verify.call).to be true
+        end
+      end
+
+      context 'when the license file is encrypted' do
+        it 'should have a correct algorithm' do
+          license_file = LicenseCheckoutService.call(
+            account: account,
+            license: license,
+            encrypt: true,
+          )
+
+          cert    = license_file.certificate
+          payload = cert.delete_prefix("-----BEGIN LICENSE FILE-----\n")
+                        .delete_suffix("-----END LICENSE FILE-----\n")
+
+          dec  = Base64.decode64(payload)
+          json = JSON.parse(dec)
+
+          expect(json).to include(
+            'alg' => 'aes-256-gcm+ml-dsa-87'
+          )
+        end
+
+        it 'should sign the encrypted payload' do
+          license_file = LicenseCheckoutService.call(
+            account: account,
+            license: license,
+            encrypt: true,
+          )
+
+          cert    = license_file.certificate
+          payload = cert.delete_prefix("-----BEGIN LICENSE FILE-----\n")
+                        .delete_suffix("-----END LICENSE FILE-----\n")
+
+          dec  = Base64.decode64(payload)
+          json = JSON.parse(dec)
+
+          enc       = json.fetch('enc')
+          sig       = json.fetch('sig')
+          sig_bytes = Base64.strict_decode64(sig)
+
+          pub_key = OpenSSL::PKey.read(account.ml_dsa_public_key)
+          verify  = -> {
+            pub_key.verify(nil, sig_bytes, "license/#{enc}")
+          }
+
+          expect { verify.call }.to_not raise_error
+          expect(verify.call).to be true
+        end
+      end
+    end
+  end
+
   context 'when the signing scheme is nil' do
     let(:license) { create(:license, account: account) }
 
@@ -688,6 +926,697 @@ describe LicenseCheckoutService do
 
         expect { verify.call }.to_not raise_error
         expect(verify.call).to be true
+      end
+    end
+  end
+
+  context 'when the account signature algorithm is ecdsa-p384' do
+    let(:account) { create(:account, signature_algorithm: 'ecdsa-p384') }
+
+    context 'when the signing scheme is nil' do
+      let(:license) { create(:license, account: account) }
+
+      context 'when the license file is not encrypted' do
+        it 'should have a correct algorithm' do
+          license_file = LicenseCheckoutService.call(
+            account: account,
+            license: license,
+          )
+
+          cert    = license_file.certificate
+          payload = cert.delete_prefix("-----BEGIN LICENSE FILE-----\n")
+                        .delete_suffix("-----END LICENSE FILE-----\n")
+
+          dec  = Base64.decode64(payload)
+          json = JSON.parse(dec)
+
+          expect(json).to include(
+            'alg' => 'base64+ecdsa-p384'
+          )
+        end
+
+        it 'should sign the encoded payload' do
+          license_file = LicenseCheckoutService.call(
+            account: account,
+            license: license,
+          )
+
+          cert    = license_file.certificate
+          payload = cert.delete_prefix("-----BEGIN LICENSE FILE-----\n")
+                        .delete_suffix("-----END LICENSE FILE-----\n")
+
+          dec  = Base64.decode64(payload)
+          json = JSON.parse(dec)
+
+          enc       = json.fetch('enc')
+          sig       = json.fetch('sig')
+          sig_bytes = Base64.strict_decode64(sig)
+
+          pub_key = OpenSSL::PKey::EC.new(account.ecdsa_p384_public_key)
+          digest  = OpenSSL::Digest::SHA384.new
+          verify  = -> {
+            pub_key.verify(digest, sig_bytes, "license/#{enc}")
+          }
+
+          expect { verify.call }.to_not raise_error
+          expect(verify.call).to be true
+        end
+      end
+
+      context 'when the license file is encrypted' do
+        it 'should have a correct algorithm' do
+          license_file = LicenseCheckoutService.call(
+            account: account,
+            license: license,
+            encrypt: true,
+          )
+
+          cert    = license_file.certificate
+          payload = cert.delete_prefix("-----BEGIN LICENSE FILE-----\n")
+                        .delete_suffix("-----END LICENSE FILE-----\n")
+
+          dec  = Base64.decode64(payload)
+          json = JSON.parse(dec)
+
+          expect(json).to include(
+            'alg' => 'aes-256-gcm+ecdsa-p384'
+          )
+        end
+
+        it 'should sign the encrypted payload' do
+          license_file = LicenseCheckoutService.call(
+            account: account,
+            license: license,
+            encrypt: true,
+          )
+
+          cert    = license_file.certificate
+          payload = cert.delete_prefix("-----BEGIN LICENSE FILE-----\n")
+                        .delete_suffix("-----END LICENSE FILE-----\n")
+
+          dec  = Base64.decode64(payload)
+          json = JSON.parse(dec)
+
+          enc       = json.fetch('enc')
+          sig       = json.fetch('sig')
+          sig_bytes = Base64.strict_decode64(sig)
+
+          pub_key = OpenSSL::PKey::EC.new(account.ecdsa_p384_public_key)
+          digest  = OpenSSL::Digest::SHA384.new
+          verify  = -> {
+            pub_key.verify(digest, sig_bytes, "license/#{enc}")
+          }
+
+          expect { verify.call }.to_not raise_error
+          expect(verify.call).to be true
+        end
+      end
+    end
+
+    context 'when the signing scheme is ED25519_SIGN' do
+      let(:policy) { create(:policy, :ed25519_sign, account: account) }
+      let(:license) { create(:license, policy: policy, account: account) }
+
+      context 'when the license file is not encrypted' do
+        it 'should have a correct algorithm' do
+          license_file = LicenseCheckoutService.call(
+            account: account,
+            license: license,
+          )
+
+          cert    = license_file.certificate
+          payload = cert.delete_prefix("-----BEGIN LICENSE FILE-----\n")
+                        .delete_suffix("-----END LICENSE FILE-----\n")
+
+          dec  = Base64.decode64(payload)
+          json = JSON.parse(dec)
+
+          expect(json).to include(
+            'alg' => 'base64+ed25519'
+          )
+        end
+      end
+
+      context 'when the license file is encrypted' do
+        it 'should have a correct algorithm' do
+          license_file = LicenseCheckoutService.call(
+            account: account,
+            license: license,
+            encrypt: true,
+          )
+
+          cert    = license_file.certificate
+          payload = cert.delete_prefix("-----BEGIN LICENSE FILE-----\n")
+                        .delete_suffix("-----END LICENSE FILE-----\n")
+
+          dec  = Base64.decode64(payload)
+          json = JSON.parse(dec)
+
+          expect(json).to include(
+            'alg' => 'aes-256-gcm+ed25519'
+          )
+        end
+      end
+    end
+
+    context 'when an algorithm is provided' do
+      context 'when the signing scheme is nil' do
+        let(:license) { create(:license, account: account) }
+
+        it 'should have a correct algorithm' do
+          license_file = LicenseCheckoutService.call(
+            account: account,
+            license: license,
+            algorithm: 'base64+ecdsa-p256',
+          )
+
+          cert    = license_file.certificate
+          payload = cert.delete_prefix("-----BEGIN LICENSE FILE-----\n")
+                        .delete_suffix("-----END LICENSE FILE-----\n")
+
+          dec  = Base64.decode64(payload)
+          json = JSON.parse(dec)
+
+          expect(json).to include(
+            'alg' => 'base64+ecdsa-p256'
+          )
+        end
+      end
+
+      context 'when the signing scheme is ED25519_SIGN' do
+        let(:policy) { create(:policy, :ed25519_sign, account: account) }
+        let(:license) { create(:license, policy: policy, account: account) }
+
+        it 'should have a correct algorithm' do
+          license_file = LicenseCheckoutService.call(
+            account: account,
+            license: license,
+            algorithm: 'aes-256-gcm+rsa-pss-sha256',
+          )
+
+          cert    = license_file.certificate
+          payload = cert.delete_prefix("-----BEGIN LICENSE FILE-----\n")
+                        .delete_suffix("-----END LICENSE FILE-----\n")
+
+          dec  = Base64.decode64(payload)
+          json = JSON.parse(dec)
+
+          expect(json).to include(
+            'alg' => 'aes-256-gcm+rsa-pss-sha256'
+          )
+        end
+      end
+    end
+  end
+
+  context 'when the account signature algorithm is ml-dsa-87', :only_ml_dsa do
+    let(:account) { create(:account, signature_algorithm: 'ml-dsa-87') }
+
+    context 'when the signing scheme is nil' do
+      let(:license) { create(:license, account: account) }
+
+      context 'when the license file is not encrypted' do
+        it 'should have a correct algorithm' do
+          license_file = LicenseCheckoutService.call(
+            account: account,
+            license: license,
+          )
+
+          cert    = license_file.certificate
+          payload = cert.delete_prefix("-----BEGIN LICENSE FILE-----\n")
+                        .delete_suffix("-----END LICENSE FILE-----\n")
+
+          dec  = Base64.decode64(payload)
+          json = JSON.parse(dec)
+
+          expect(json).to include(
+            'alg' => 'base64+ml-dsa-87'
+          )
+        end
+
+        it 'should sign the encoded payload' do
+          license_file = LicenseCheckoutService.call(
+            account: account,
+            license: license,
+          )
+
+          cert    = license_file.certificate
+          payload = cert.delete_prefix("-----BEGIN LICENSE FILE-----\n")
+                        .delete_suffix("-----END LICENSE FILE-----\n")
+
+          dec  = Base64.decode64(payload)
+          json = JSON.parse(dec)
+
+          enc       = json.fetch('enc')
+          sig       = json.fetch('sig')
+          sig_bytes = Base64.strict_decode64(sig)
+
+          pub_key = OpenSSL::PKey.read(account.ml_dsa_public_key)
+          verify  = -> {
+            pub_key.verify(nil, sig_bytes, "license/#{enc}")
+          }
+
+          expect { verify.call }.to_not raise_error
+          expect(verify.call).to be true
+        end
+      end
+
+      context 'when the license file is encrypted' do
+        it 'should have a correct algorithm' do
+          license_file = LicenseCheckoutService.call(
+            account: account,
+            license: license,
+            encrypt: true,
+          )
+
+          cert    = license_file.certificate
+          payload = cert.delete_prefix("-----BEGIN LICENSE FILE-----\n")
+                        .delete_suffix("-----END LICENSE FILE-----\n")
+
+          dec  = Base64.decode64(payload)
+          json = JSON.parse(dec)
+
+          expect(json).to include(
+            'alg' => 'aes-256-gcm+ml-dsa-87'
+          )
+        end
+
+        it 'should sign the encrypted payload' do
+          license_file = LicenseCheckoutService.call(
+            account: account,
+            license: license,
+            encrypt: true,
+          )
+
+          cert    = license_file.certificate
+          payload = cert.delete_prefix("-----BEGIN LICENSE FILE-----\n")
+                        .delete_suffix("-----END LICENSE FILE-----\n")
+
+          dec  = Base64.decode64(payload)
+          json = JSON.parse(dec)
+
+          enc       = json.fetch('enc')
+          sig       = json.fetch('sig')
+          sig_bytes = Base64.strict_decode64(sig)
+
+          pub_key = OpenSSL::PKey.read(account.ml_dsa_public_key)
+          verify  = -> {
+            pub_key.verify(nil, sig_bytes, "license/#{enc}")
+          }
+
+          expect { verify.call }.to_not raise_error
+          expect(verify.call).to be true
+        end
+      end
+    end
+
+    context 'when the signing scheme is ED25519_SIGN' do
+      let(:policy) { create(:policy, :ed25519_sign, account: account) }
+      let(:license) { create(:license, policy: policy, account: account) }
+
+      context 'when the license file is not encrypted' do
+        it 'should have a correct algorithm' do
+          license_file = LicenseCheckoutService.call(
+            account: account,
+            license: license,
+          )
+
+          cert    = license_file.certificate
+          payload = cert.delete_prefix("-----BEGIN LICENSE FILE-----\n")
+                        .delete_suffix("-----END LICENSE FILE-----\n")
+
+          dec  = Base64.decode64(payload)
+          json = JSON.parse(dec)
+
+          expect(json).to include(
+            'alg' => 'base64+ed25519'
+          )
+        end
+      end
+
+      context 'when the license file is encrypted' do
+        it 'should have a correct algorithm' do
+          license_file = LicenseCheckoutService.call(
+            account: account,
+            license: license,
+            encrypt: true,
+          )
+
+          cert    = license_file.certificate
+          payload = cert.delete_prefix("-----BEGIN LICENSE FILE-----\n")
+                        .delete_suffix("-----END LICENSE FILE-----\n")
+
+          dec  = Base64.decode64(payload)
+          json = JSON.parse(dec)
+
+          expect(json).to include(
+            'alg' => 'aes-256-gcm+ed25519'
+          )
+        end
+      end
+    end
+
+    context 'when an algorithm is provided' do
+      context 'when the signing scheme is nil' do
+        let(:license) { create(:license, account: account) }
+
+        it 'should have a correct algorithm' do
+          license_file = LicenseCheckoutService.call(
+            account: account,
+            license: license,
+            algorithm: 'base64+ecdsa-p256',
+          )
+
+          cert    = license_file.certificate
+          payload = cert.delete_prefix("-----BEGIN LICENSE FILE-----\n")
+                        .delete_suffix("-----END LICENSE FILE-----\n")
+
+          dec  = Base64.decode64(payload)
+          json = JSON.parse(dec)
+
+          expect(json).to include(
+            'alg' => 'base64+ecdsa-p256'
+          )
+        end
+      end
+
+      context 'when the signing scheme is ED25519_SIGN' do
+        let(:policy) { create(:policy, :ed25519_sign, account: account) }
+        let(:license) { create(:license, policy: policy, account: account) }
+
+        it 'should have a correct algorithm' do
+          license_file = LicenseCheckoutService.call(
+            account: account,
+            license: license,
+            algorithm: 'aes-256-gcm+rsa-pss-sha256',
+          )
+
+          cert    = license_file.certificate
+          payload = cert.delete_prefix("-----BEGIN LICENSE FILE-----\n")
+                        .delete_suffix("-----END LICENSE FILE-----\n")
+
+          dec  = Base64.decode64(payload)
+          json = JSON.parse(dec)
+
+          expect(json).to include(
+            'alg' => 'aes-256-gcm+rsa-pss-sha256'
+          )
+        end
+      end
+    end
+  end
+
+  context 'when the account signature algorithm is nil' do
+    # NOTE(ezekg) accounts are stamped with a signature algorithm on create, so we
+    #             nil it afterwards to simulate a legacy account
+    let(:account) { create(:account).tap { |account| account.update!(signature_algorithm: nil) } }
+    let(:license) { create(:license, account: account) }
+
+    context 'when the license file is not encrypted' do
+      it 'should have a correct algorithm' do
+        license_file = LicenseCheckoutService.call(
+          account: account,
+          license: license,
+        )
+
+        cert    = license_file.certificate
+        payload = cert.delete_prefix("-----BEGIN LICENSE FILE-----\n")
+                      .delete_suffix("-----END LICENSE FILE-----\n")
+
+        dec  = Base64.decode64(payload)
+        json = JSON.parse(dec)
+
+        expect(json).to include(
+          'alg' => 'base64+ed25519'
+        )
+      end
+
+      it 'should sign the encoded payload' do
+        license_file = LicenseCheckoutService.call(
+          account: account,
+          license: license,
+        )
+
+        cert    = license_file.certificate
+        payload = cert.delete_prefix("-----BEGIN LICENSE FILE-----\n")
+                      .delete_suffix("-----END LICENSE FILE-----\n")
+
+        dec  = Base64.decode64(payload)
+        json = JSON.parse(dec)
+
+        enc       = json.fetch('enc')
+        sig       = json.fetch('sig')
+        sig_bytes = Base64.strict_decode64(sig)
+
+        verify_key = Ed25519::VerifyKey.new([account.ed25519_public_key].pack('H*'))
+        verify     = -> {
+          verify_key.verify(sig_bytes, "license/#{enc}")
+        }
+
+        expect { verify.call }.to_not raise_error
+        expect(verify.call).to be true
+      end
+    end
+
+    context 'when the license file is encrypted' do
+      it 'should have a correct algorithm' do
+        license_file = LicenseCheckoutService.call(
+          account: account,
+          license: license,
+          encrypt: true,
+        )
+
+        cert    = license_file.certificate
+        payload = cert.delete_prefix("-----BEGIN LICENSE FILE-----\n")
+                      .delete_suffix("-----END LICENSE FILE-----\n")
+
+        dec  = Base64.decode64(payload)
+        json = JSON.parse(dec)
+
+        expect(json).to include(
+          'alg' => 'aes-256-gcm+ed25519'
+        )
+      end
+
+      it 'should sign the encrypted payload' do
+        license_file = LicenseCheckoutService.call(
+          account: account,
+          license: license,
+          encrypt: true,
+        )
+
+        cert    = license_file.certificate
+        payload = cert.delete_prefix("-----BEGIN LICENSE FILE-----\n")
+                      .delete_suffix("-----END LICENSE FILE-----\n")
+
+        dec  = Base64.decode64(payload)
+        json = JSON.parse(dec)
+
+        enc       = json.fetch('enc')
+        sig       = json.fetch('sig')
+        sig_bytes = Base64.strict_decode64(sig)
+
+        verify_key = Ed25519::VerifyKey.new([account.ed25519_public_key].pack('H*'))
+        verify     = -> {
+          verify_key.verify(sig_bytes, "license/#{enc}")
+        }
+
+        expect { verify.call }.to_not raise_error
+        expect(verify.call).to be true
+      end
+    end
+  end
+
+  context 'when the account does not support the signing algorithm' do
+    context 'when the algorithm is ecdsa-p384' do
+      before do
+        license # must be created before support is removed
+
+        allow(account).to receive(:ecdsa_p384_private_key).and_return(nil)
+      end
+
+      it 'should raise an error when algorithm is base64+ecdsa-p384' do
+        checkout = -> {
+          LicenseCheckoutService.call(
+            account: account,
+            license: license,
+            algorithm: 'base64+ecdsa-p384',
+          )
+        }
+
+        expect { checkout.call }.to raise_error LicenseCheckoutService::InvalidAlgorithmError
+      end
+
+      it 'should raise an error when algorithm is aes-256-gcm+ecdsa-p384' do
+        checkout = -> {
+          LicenseCheckoutService.call(
+            account: account,
+            license: license,
+            algorithm: 'aes-256-gcm+ecdsa-p384',
+          )
+        }
+
+        expect { checkout.call }.to raise_error LicenseCheckoutService::InvalidAlgorithmError
+      end
+
+      context 'when the signing scheme is ECDSA_P384_SIGN' do
+        let(:policy) { create(:policy, :ecdsa_p384_sign, account: account) }
+        let(:license) { create(:license, policy: policy, account: account) }
+
+        it 'should raise an error' do
+          checkout = -> {
+            LicenseCheckoutService.call(
+              account: account,
+              license: license,
+            )
+          }
+
+          expect { checkout.call }.to raise_error LicenseCheckoutService::InvalidAlgorithmError
+        end
+      end
+
+      context 'when the account signature algorithm is ecdsa-p384' do
+        let(:account) { create(:account, signature_algorithm: 'ecdsa-p384') }
+
+        it 'should fall back to the legacy algorithm' do
+          license_file = LicenseCheckoutService.call(
+            account: account,
+            license: license,
+          )
+
+          cert    = license_file.certificate
+          payload = cert.delete_prefix("-----BEGIN LICENSE FILE-----\n")
+                        .delete_suffix("-----END LICENSE FILE-----\n")
+
+          dec  = Base64.decode64(payload)
+          json = JSON.parse(dec)
+
+          expect(json).to include(
+            'alg' => 'base64+ed25519'
+          )
+        end
+
+        it 'should sign the encoded payload' do
+          license_file = LicenseCheckoutService.call(
+            account: account,
+            license: license,
+          )
+
+          cert    = license_file.certificate
+          payload = cert.delete_prefix("-----BEGIN LICENSE FILE-----\n")
+                        .delete_suffix("-----END LICENSE FILE-----\n")
+
+          dec  = Base64.decode64(payload)
+          json = JSON.parse(dec)
+
+          enc       = json.fetch('enc')
+          sig       = json.fetch('sig')
+          sig_bytes = Base64.strict_decode64(sig)
+
+          verify_key = Ed25519::VerifyKey.new([account.ed25519_public_key].pack('H*'))
+          verify     = -> {
+            verify_key.verify(sig_bytes, "license/#{enc}")
+          }
+
+          expect { verify.call }.to_not raise_error
+          expect(verify.call).to be true
+        end
+      end
+    end
+
+    context 'when the algorithm is ml-dsa-87' do
+      before do
+        license # must be created before support is removed
+
+        allow(Keygen).to receive(:ml_dsa?).and_return(false)
+      end
+
+      it 'should raise an error when algorithm is base64+ml-dsa-87' do
+        checkout = -> {
+          LicenseCheckoutService.call(
+            account: account,
+            license: license,
+            algorithm: 'base64+ml-dsa-87',
+          )
+        }
+
+        expect { checkout.call }.to raise_error LicenseCheckoutService::InvalidAlgorithmError
+      end
+
+      it 'should raise an error when algorithm is aes-256-gcm+ml-dsa-87' do
+        checkout = -> {
+          LicenseCheckoutService.call(
+            account: account,
+            license: license,
+            algorithm: 'aes-256-gcm+ml-dsa-87',
+          )
+        }
+
+        expect { checkout.call }.to raise_error LicenseCheckoutService::InvalidAlgorithmError
+      end
+
+      context 'when the signing scheme is ML_DSA_87_SIGN', :only_ml_dsa do
+        let(:policy) { create(:policy, :ml_dsa_87_sign, account: account) }
+        let(:license) { create(:license, policy: policy, account: account) }
+
+        it 'should raise an error' do
+          checkout = -> {
+            LicenseCheckoutService.call(
+              account: account,
+              license: license,
+            )
+          }
+
+          expect { checkout.call }.to raise_error LicenseCheckoutService::InvalidAlgorithmError
+        end
+      end
+
+      context 'when the account signature algorithm is ml-dsa-87', :only_ml_dsa do
+        let(:account) { create(:account, signature_algorithm: 'ml-dsa-87') }
+
+        it 'should fall back to ecdsa-p384' do
+          license_file = LicenseCheckoutService.call(
+            account: account,
+            license: license,
+          )
+
+          cert    = license_file.certificate
+          payload = cert.delete_prefix("-----BEGIN LICENSE FILE-----\n")
+                        .delete_suffix("-----END LICENSE FILE-----\n")
+
+          dec  = Base64.decode64(payload)
+          json = JSON.parse(dec)
+
+          expect(json).to include(
+            'alg' => 'base64+ecdsa-p384'
+          )
+        end
+
+        it 'should sign the encoded payload' do
+          license_file = LicenseCheckoutService.call(
+            account: account,
+            license: license,
+          )
+
+          cert    = license_file.certificate
+          payload = cert.delete_prefix("-----BEGIN LICENSE FILE-----\n")
+                        .delete_suffix("-----END LICENSE FILE-----\n")
+
+          dec  = Base64.decode64(payload)
+          json = JSON.parse(dec)
+
+          enc       = json.fetch('enc')
+          sig       = json.fetch('sig')
+          sig_bytes = Base64.strict_decode64(sig)
+
+          ec     = OpenSSL::PKey::EC.new(account.ecdsa_p384_public_key)
+          verify = -> {
+            ec.verify(OpenSSL::Digest::SHA384.new, sig_bytes, "license/#{enc}")
+          }
+
+          expect { verify.call }.to_not raise_error
+          expect(verify.call).to be true
+        end
       end
     end
   end

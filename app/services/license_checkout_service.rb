@@ -38,6 +38,10 @@ class LicenseCheckoutService < AbstractCheckoutService
              'ed25519'
            when 'ECDSA_P256_SIGN'
              'ecdsa-p256'
+           when 'ECDSA_P384_SIGN'
+             'ecdsa-p384'
+           when 'ML_DSA_87_SIGN'
+             'ml-dsa-87'
            else
              true
            end

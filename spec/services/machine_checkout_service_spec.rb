@@ -143,14 +143,44 @@ describe MachineCheckoutService do
   end
 
   %w[
+    aes-256-gcm+ecdsa-p384
     aes-256-gcm+ed25519
     aes-256-gcm+rsa-pss-sha256
     aes-256-gcm+rsa-sha256
+    base64+ecdsa-p384
     base64+ed25519
     base64+rsa-pss-sha256
     base64+rsa-sha256
   ].each do |algorithm|
     context "when the algorithm is #{algorithm}" do
+      let(:license) { create(:license, account:) }
+
+      it 'should have a correct algorithm' do
+        machine_file = MachineCheckoutService.call(
+          algorithm:,
+          account:,
+          machine:,
+        )
+
+        cert    = machine_file.certificate
+        payload = cert.delete_prefix("-----BEGIN MACHINE FILE-----\n")
+                      .delete_suffix("-----END MACHINE FILE-----\n")
+
+        dec  = Base64.decode64(payload)
+        json = JSON.parse(dec)
+
+        expect(json).to include(
+          'alg' => algorithm,
+        )
+      end
+    end
+  end
+
+  %w[
+    aes-256-gcm+ml-dsa-87
+    base64+ml-dsa-87
+  ].each do |algorithm|
+    context "when the algorithm is #{algorithm}", :only_ml_dsa do
       let(:license) { create(:license, account:) }
 
       it 'should have a correct algorithm' do
@@ -596,6 +626,214 @@ describe MachineCheckoutService do
     end
   end
 
+  %w[
+    ECDSA_P384_SIGN
+  ].each do |scheme|
+    context "when the signing scheme is #{scheme}" do
+      let(:policy) { create(:policy, scheme.downcase.to_sym, account: account) }
+      let(:license) { create(:license, policy: policy, account: account) }
+
+      context 'when the machine file is not encrypted' do
+        it 'should have a correct algorithm' do
+          machine_file = MachineCheckoutService.call(
+            account: account,
+            machine: machine,
+          )
+
+          cert    = machine_file.certificate
+          payload = cert.delete_prefix("-----BEGIN MACHINE FILE-----\n")
+                        .delete_suffix("-----END MACHINE FILE-----\n")
+
+          dec  = Base64.decode64(payload)
+          json = JSON.parse(dec)
+
+          expect(json).to include(
+            'alg' => 'base64+ecdsa-p384'
+          )
+        end
+
+        it 'should sign the encoded payload' do
+          machine_file = MachineCheckoutService.call(
+            account: account,
+            machine: machine,
+          )
+
+          cert    = machine_file.certificate
+          payload = cert.delete_prefix("-----BEGIN MACHINE FILE-----\n")
+                        .delete_suffix("-----END MACHINE FILE-----\n")
+
+          dec  = Base64.decode64(payload)
+          json = JSON.parse(dec)
+
+          enc       = json.fetch('enc')
+          sig       = json.fetch('sig')
+          sig_bytes = Base64.strict_decode64(sig)
+
+          pub_key = OpenSSL::PKey::EC.new(account.ecdsa_p384_public_key)
+          digest  = OpenSSL::Digest::SHA384.new
+          verify  = -> {
+            pub_key.verify(digest, sig_bytes, "machine/#{enc}")
+          }
+
+          expect { verify.call }.to_not raise_error
+          expect(verify.call).to be true
+        end
+      end
+
+      context 'when the machine file is encrypted' do
+        it 'should have a correct algorithm' do
+          machine_file = MachineCheckoutService.call(
+            account: account,
+            machine: machine,
+            encrypt: true,
+          )
+
+          cert    = machine_file.certificate
+          payload = cert.delete_prefix("-----BEGIN MACHINE FILE-----\n")
+                        .delete_suffix("-----END MACHINE FILE-----\n")
+
+          dec  = Base64.decode64(payload)
+          json = JSON.parse(dec)
+
+          expect(json).to include(
+            'alg' => 'aes-256-gcm+ecdsa-p384'
+          )
+        end
+
+        it 'should sign the encrypted payload' do
+          machine_file = MachineCheckoutService.call(
+            account: account,
+            machine: machine,
+            encrypt: true,
+          )
+
+          cert    = machine_file.certificate
+          payload = cert.delete_prefix("-----BEGIN MACHINE FILE-----\n")
+                        .delete_suffix("-----END MACHINE FILE-----\n")
+
+          dec  = Base64.decode64(payload)
+          json = JSON.parse(dec)
+
+          enc       = json.fetch('enc')
+          sig       = json.fetch('sig')
+          sig_bytes = Base64.strict_decode64(sig)
+
+          pub_key = OpenSSL::PKey::EC.new(account.ecdsa_p384_public_key)
+          digest  = OpenSSL::Digest::SHA384.new
+          verify  = -> {
+            pub_key.verify(digest, sig_bytes, "machine/#{enc}")
+          }
+
+          expect { verify.call }.to_not raise_error
+          expect(verify.call).to be true
+        end
+      end
+    end
+  end
+
+  %w[
+    ML_DSA_87_SIGN
+  ].each do |scheme|
+    context "when the signing scheme is #{scheme}", :only_ml_dsa do
+      let(:policy) { create(:policy, scheme.downcase.to_sym, account: account) }
+      let(:license) { create(:license, policy: policy, account: account) }
+
+      context 'when the machine file is not encrypted' do
+        it 'should have a correct algorithm' do
+          machine_file = MachineCheckoutService.call(
+            account: account,
+            machine: machine,
+          )
+
+          cert    = machine_file.certificate
+          payload = cert.delete_prefix("-----BEGIN MACHINE FILE-----\n")
+                        .delete_suffix("-----END MACHINE FILE-----\n")
+
+          dec  = Base64.decode64(payload)
+          json = JSON.parse(dec)
+
+          expect(json).to include(
+            'alg' => 'base64+ml-dsa-87'
+          )
+        end
+
+        it 'should sign the encoded payload' do
+          machine_file = MachineCheckoutService.call(
+            account: account,
+            machine: machine,
+          )
+
+          cert    = machine_file.certificate
+          payload = cert.delete_prefix("-----BEGIN MACHINE FILE-----\n")
+                        .delete_suffix("-----END MACHINE FILE-----\n")
+
+          dec  = Base64.decode64(payload)
+          json = JSON.parse(dec)
+
+          enc       = json.fetch('enc')
+          sig       = json.fetch('sig')
+          sig_bytes = Base64.strict_decode64(sig)
+
+          pub_key = OpenSSL::PKey.read(account.ml_dsa_public_key)
+          verify  = -> {
+            pub_key.verify(nil, sig_bytes, "machine/#{enc}")
+          }
+
+          expect { verify.call }.to_not raise_error
+          expect(verify.call).to be true
+        end
+      end
+
+      context 'when the machine file is encrypted' do
+        it 'should have a correct algorithm' do
+          machine_file = MachineCheckoutService.call(
+            account: account,
+            machine: machine,
+            encrypt: true,
+          )
+
+          cert    = machine_file.certificate
+          payload = cert.delete_prefix("-----BEGIN MACHINE FILE-----\n")
+                        .delete_suffix("-----END MACHINE FILE-----\n")
+
+          dec  = Base64.decode64(payload)
+          json = JSON.parse(dec)
+
+          expect(json).to include(
+            'alg' => 'aes-256-gcm+ml-dsa-87'
+          )
+        end
+
+        it 'should sign the encrypted payload' do
+          machine_file = MachineCheckoutService.call(
+            account: account,
+            machine: machine,
+            encrypt: true,
+          )
+
+          cert    = machine_file.certificate
+          payload = cert.delete_prefix("-----BEGIN MACHINE FILE-----\n")
+                        .delete_suffix("-----END MACHINE FILE-----\n")
+
+          dec  = Base64.decode64(payload)
+          json = JSON.parse(dec)
+
+          enc       = json.fetch('enc')
+          sig       = json.fetch('sig')
+          sig_bytes = Base64.strict_decode64(sig)
+
+          pub_key = OpenSSL::PKey.read(account.ml_dsa_public_key)
+          verify  = -> {
+            pub_key.verify(nil, sig_bytes, "machine/#{enc}")
+          }
+
+          expect { verify.call }.to_not raise_error
+          expect(verify.call).to be true
+        end
+      end
+    end
+  end
+
   context 'when the signing scheme is nil' do
     let(:license) { create(:license, account: account) }
 
@@ -690,6 +928,697 @@ describe MachineCheckoutService do
 
         expect { verify.call }.to_not raise_error
         expect(verify.call).to be true
+      end
+    end
+  end
+
+  context 'when the account signature algorithm is ecdsa-p384' do
+    let(:account) { create(:account, signature_algorithm: 'ecdsa-p384') }
+
+    context 'when the signing scheme is nil' do
+      let(:license) { create(:license, account: account) }
+
+      context 'when the machine file is not encrypted' do
+        it 'should have a correct algorithm' do
+          machine_file = MachineCheckoutService.call(
+            account: account,
+            machine: machine,
+          )
+
+          cert    = machine_file.certificate
+          payload = cert.delete_prefix("-----BEGIN MACHINE FILE-----\n")
+                        .delete_suffix("-----END MACHINE FILE-----\n")
+
+          dec  = Base64.decode64(payload)
+          json = JSON.parse(dec)
+
+          expect(json).to include(
+            'alg' => 'base64+ecdsa-p384'
+          )
+        end
+
+        it 'should sign the encoded payload' do
+          machine_file = MachineCheckoutService.call(
+            account: account,
+            machine: machine,
+          )
+
+          cert    = machine_file.certificate
+          payload = cert.delete_prefix("-----BEGIN MACHINE FILE-----\n")
+                        .delete_suffix("-----END MACHINE FILE-----\n")
+
+          dec  = Base64.decode64(payload)
+          json = JSON.parse(dec)
+
+          enc       = json.fetch('enc')
+          sig       = json.fetch('sig')
+          sig_bytes = Base64.strict_decode64(sig)
+
+          pub_key = OpenSSL::PKey::EC.new(account.ecdsa_p384_public_key)
+          digest  = OpenSSL::Digest::SHA384.new
+          verify  = -> {
+            pub_key.verify(digest, sig_bytes, "machine/#{enc}")
+          }
+
+          expect { verify.call }.to_not raise_error
+          expect(verify.call).to be true
+        end
+      end
+
+      context 'when the machine file is encrypted' do
+        it 'should have a correct algorithm' do
+          machine_file = MachineCheckoutService.call(
+            account: account,
+            machine: machine,
+            encrypt: true,
+          )
+
+          cert    = machine_file.certificate
+          payload = cert.delete_prefix("-----BEGIN MACHINE FILE-----\n")
+                        .delete_suffix("-----END MACHINE FILE-----\n")
+
+          dec  = Base64.decode64(payload)
+          json = JSON.parse(dec)
+
+          expect(json).to include(
+            'alg' => 'aes-256-gcm+ecdsa-p384'
+          )
+        end
+
+        it 'should sign the encrypted payload' do
+          machine_file = MachineCheckoutService.call(
+            account: account,
+            machine: machine,
+            encrypt: true,
+          )
+
+          cert    = machine_file.certificate
+          payload = cert.delete_prefix("-----BEGIN MACHINE FILE-----\n")
+                        .delete_suffix("-----END MACHINE FILE-----\n")
+
+          dec  = Base64.decode64(payload)
+          json = JSON.parse(dec)
+
+          enc       = json.fetch('enc')
+          sig       = json.fetch('sig')
+          sig_bytes = Base64.strict_decode64(sig)
+
+          pub_key = OpenSSL::PKey::EC.new(account.ecdsa_p384_public_key)
+          digest  = OpenSSL::Digest::SHA384.new
+          verify  = -> {
+            pub_key.verify(digest, sig_bytes, "machine/#{enc}")
+          }
+
+          expect { verify.call }.to_not raise_error
+          expect(verify.call).to be true
+        end
+      end
+    end
+
+    context 'when the signing scheme is ED25519_SIGN' do
+      let(:policy) { create(:policy, :ed25519_sign, account: account) }
+      let(:license) { create(:license, policy: policy, account: account) }
+
+      context 'when the machine file is not encrypted' do
+        it 'should have a correct algorithm' do
+          machine_file = MachineCheckoutService.call(
+            account: account,
+            machine: machine,
+          )
+
+          cert    = machine_file.certificate
+          payload = cert.delete_prefix("-----BEGIN MACHINE FILE-----\n")
+                        .delete_suffix("-----END MACHINE FILE-----\n")
+
+          dec  = Base64.decode64(payload)
+          json = JSON.parse(dec)
+
+          expect(json).to include(
+            'alg' => 'base64+ed25519'
+          )
+        end
+      end
+
+      context 'when the machine file is encrypted' do
+        it 'should have a correct algorithm' do
+          machine_file = MachineCheckoutService.call(
+            account: account,
+            machine: machine,
+            encrypt: true,
+          )
+
+          cert    = machine_file.certificate
+          payload = cert.delete_prefix("-----BEGIN MACHINE FILE-----\n")
+                        .delete_suffix("-----END MACHINE FILE-----\n")
+
+          dec  = Base64.decode64(payload)
+          json = JSON.parse(dec)
+
+          expect(json).to include(
+            'alg' => 'aes-256-gcm+ed25519'
+          )
+        end
+      end
+    end
+
+    context 'when an algorithm is provided' do
+      context 'when the signing scheme is nil' do
+        let(:license) { create(:license, account: account) }
+
+        it 'should have a correct algorithm' do
+          machine_file = MachineCheckoutService.call(
+            account: account,
+            machine: machine,
+            algorithm: 'base64+ecdsa-p256',
+          )
+
+          cert    = machine_file.certificate
+          payload = cert.delete_prefix("-----BEGIN MACHINE FILE-----\n")
+                        .delete_suffix("-----END MACHINE FILE-----\n")
+
+          dec  = Base64.decode64(payload)
+          json = JSON.parse(dec)
+
+          expect(json).to include(
+            'alg' => 'base64+ecdsa-p256'
+          )
+        end
+      end
+
+      context 'when the signing scheme is ED25519_SIGN' do
+        let(:policy) { create(:policy, :ed25519_sign, account: account) }
+        let(:license) { create(:license, policy: policy, account: account) }
+
+        it 'should have a correct algorithm' do
+          machine_file = MachineCheckoutService.call(
+            account: account,
+            machine: machine,
+            algorithm: 'aes-256-gcm+rsa-pss-sha256',
+          )
+
+          cert    = machine_file.certificate
+          payload = cert.delete_prefix("-----BEGIN MACHINE FILE-----\n")
+                        .delete_suffix("-----END MACHINE FILE-----\n")
+
+          dec  = Base64.decode64(payload)
+          json = JSON.parse(dec)
+
+          expect(json).to include(
+            'alg' => 'aes-256-gcm+rsa-pss-sha256'
+          )
+        end
+      end
+    end
+  end
+
+  context 'when the account signature algorithm is ml-dsa-87', :only_ml_dsa do
+    let(:account) { create(:account, signature_algorithm: 'ml-dsa-87') }
+
+    context 'when the signing scheme is nil' do
+      let(:license) { create(:license, account: account) }
+
+      context 'when the machine file is not encrypted' do
+        it 'should have a correct algorithm' do
+          machine_file = MachineCheckoutService.call(
+            account: account,
+            machine: machine,
+          )
+
+          cert    = machine_file.certificate
+          payload = cert.delete_prefix("-----BEGIN MACHINE FILE-----\n")
+                        .delete_suffix("-----END MACHINE FILE-----\n")
+
+          dec  = Base64.decode64(payload)
+          json = JSON.parse(dec)
+
+          expect(json).to include(
+            'alg' => 'base64+ml-dsa-87'
+          )
+        end
+
+        it 'should sign the encoded payload' do
+          machine_file = MachineCheckoutService.call(
+            account: account,
+            machine: machine,
+          )
+
+          cert    = machine_file.certificate
+          payload = cert.delete_prefix("-----BEGIN MACHINE FILE-----\n")
+                        .delete_suffix("-----END MACHINE FILE-----\n")
+
+          dec  = Base64.decode64(payload)
+          json = JSON.parse(dec)
+
+          enc       = json.fetch('enc')
+          sig       = json.fetch('sig')
+          sig_bytes = Base64.strict_decode64(sig)
+
+          pub_key = OpenSSL::PKey.read(account.ml_dsa_public_key)
+          verify  = -> {
+            pub_key.verify(nil, sig_bytes, "machine/#{enc}")
+          }
+
+          expect { verify.call }.to_not raise_error
+          expect(verify.call).to be true
+        end
+      end
+
+      context 'when the machine file is encrypted' do
+        it 'should have a correct algorithm' do
+          machine_file = MachineCheckoutService.call(
+            account: account,
+            machine: machine,
+            encrypt: true,
+          )
+
+          cert    = machine_file.certificate
+          payload = cert.delete_prefix("-----BEGIN MACHINE FILE-----\n")
+                        .delete_suffix("-----END MACHINE FILE-----\n")
+
+          dec  = Base64.decode64(payload)
+          json = JSON.parse(dec)
+
+          expect(json).to include(
+            'alg' => 'aes-256-gcm+ml-dsa-87'
+          )
+        end
+
+        it 'should sign the encrypted payload' do
+          machine_file = MachineCheckoutService.call(
+            account: account,
+            machine: machine,
+            encrypt: true,
+          )
+
+          cert    = machine_file.certificate
+          payload = cert.delete_prefix("-----BEGIN MACHINE FILE-----\n")
+                        .delete_suffix("-----END MACHINE FILE-----\n")
+
+          dec  = Base64.decode64(payload)
+          json = JSON.parse(dec)
+
+          enc       = json.fetch('enc')
+          sig       = json.fetch('sig')
+          sig_bytes = Base64.strict_decode64(sig)
+
+          pub_key = OpenSSL::PKey.read(account.ml_dsa_public_key)
+          verify  = -> {
+            pub_key.verify(nil, sig_bytes, "machine/#{enc}")
+          }
+
+          expect { verify.call }.to_not raise_error
+          expect(verify.call).to be true
+        end
+      end
+    end
+
+    context 'when the signing scheme is ED25519_SIGN' do
+      let(:policy) { create(:policy, :ed25519_sign, account: account) }
+      let(:license) { create(:license, policy: policy, account: account) }
+
+      context 'when the machine file is not encrypted' do
+        it 'should have a correct algorithm' do
+          machine_file = MachineCheckoutService.call(
+            account: account,
+            machine: machine,
+          )
+
+          cert    = machine_file.certificate
+          payload = cert.delete_prefix("-----BEGIN MACHINE FILE-----\n")
+                        .delete_suffix("-----END MACHINE FILE-----\n")
+
+          dec  = Base64.decode64(payload)
+          json = JSON.parse(dec)
+
+          expect(json).to include(
+            'alg' => 'base64+ed25519'
+          )
+        end
+      end
+
+      context 'when the machine file is encrypted' do
+        it 'should have a correct algorithm' do
+          machine_file = MachineCheckoutService.call(
+            account: account,
+            machine: machine,
+            encrypt: true,
+          )
+
+          cert    = machine_file.certificate
+          payload = cert.delete_prefix("-----BEGIN MACHINE FILE-----\n")
+                        .delete_suffix("-----END MACHINE FILE-----\n")
+
+          dec  = Base64.decode64(payload)
+          json = JSON.parse(dec)
+
+          expect(json).to include(
+            'alg' => 'aes-256-gcm+ed25519'
+          )
+        end
+      end
+    end
+
+    context 'when an algorithm is provided' do
+      context 'when the signing scheme is nil' do
+        let(:license) { create(:license, account: account) }
+
+        it 'should have a correct algorithm' do
+          machine_file = MachineCheckoutService.call(
+            account: account,
+            machine: machine,
+            algorithm: 'base64+ecdsa-p256',
+          )
+
+          cert    = machine_file.certificate
+          payload = cert.delete_prefix("-----BEGIN MACHINE FILE-----\n")
+                        .delete_suffix("-----END MACHINE FILE-----\n")
+
+          dec  = Base64.decode64(payload)
+          json = JSON.parse(dec)
+
+          expect(json).to include(
+            'alg' => 'base64+ecdsa-p256'
+          )
+        end
+      end
+
+      context 'when the signing scheme is ED25519_SIGN' do
+        let(:policy) { create(:policy, :ed25519_sign, account: account) }
+        let(:license) { create(:license, policy: policy, account: account) }
+
+        it 'should have a correct algorithm' do
+          machine_file = MachineCheckoutService.call(
+            account: account,
+            machine: machine,
+            algorithm: 'aes-256-gcm+rsa-pss-sha256',
+          )
+
+          cert    = machine_file.certificate
+          payload = cert.delete_prefix("-----BEGIN MACHINE FILE-----\n")
+                        .delete_suffix("-----END MACHINE FILE-----\n")
+
+          dec  = Base64.decode64(payload)
+          json = JSON.parse(dec)
+
+          expect(json).to include(
+            'alg' => 'aes-256-gcm+rsa-pss-sha256'
+          )
+        end
+      end
+    end
+  end
+
+  context 'when the account signature algorithm is nil' do
+    # NOTE(ezekg) accounts are stamped with a signature algorithm on create, so we
+    #             nil it afterwards to simulate a legacy account
+    let(:account) { create(:account).tap { |account| account.update!(signature_algorithm: nil) } }
+    let(:license) { create(:license, account: account) }
+
+    context 'when the machine file is not encrypted' do
+      it 'should have a correct algorithm' do
+        machine_file = MachineCheckoutService.call(
+          account: account,
+          machine: machine,
+        )
+
+        cert    = machine_file.certificate
+        payload = cert.delete_prefix("-----BEGIN MACHINE FILE-----\n")
+                      .delete_suffix("-----END MACHINE FILE-----\n")
+
+        dec  = Base64.decode64(payload)
+        json = JSON.parse(dec)
+
+        expect(json).to include(
+          'alg' => 'base64+ed25519'
+        )
+      end
+
+      it 'should sign the encoded payload' do
+        machine_file = MachineCheckoutService.call(
+          account: account,
+          machine: machine,
+        )
+
+        cert    = machine_file.certificate
+        payload = cert.delete_prefix("-----BEGIN MACHINE FILE-----\n")
+                      .delete_suffix("-----END MACHINE FILE-----\n")
+
+        dec  = Base64.decode64(payload)
+        json = JSON.parse(dec)
+
+        enc       = json.fetch('enc')
+        sig       = json.fetch('sig')
+        sig_bytes = Base64.strict_decode64(sig)
+
+        verify_key = Ed25519::VerifyKey.new([account.ed25519_public_key].pack('H*'))
+        verify     = -> {
+          verify_key.verify(sig_bytes, "machine/#{enc}")
+        }
+
+        expect { verify.call }.to_not raise_error
+        expect(verify.call).to be true
+      end
+    end
+
+    context 'when the machine file is encrypted' do
+      it 'should have a correct algorithm' do
+        machine_file = MachineCheckoutService.call(
+          account: account,
+          machine: machine,
+          encrypt: true,
+        )
+
+        cert    = machine_file.certificate
+        payload = cert.delete_prefix("-----BEGIN MACHINE FILE-----\n")
+                      .delete_suffix("-----END MACHINE FILE-----\n")
+
+        dec  = Base64.decode64(payload)
+        json = JSON.parse(dec)
+
+        expect(json).to include(
+          'alg' => 'aes-256-gcm+ed25519'
+        )
+      end
+
+      it 'should sign the encrypted payload' do
+        machine_file = MachineCheckoutService.call(
+          account: account,
+          machine: machine,
+          encrypt: true,
+        )
+
+        cert    = machine_file.certificate
+        payload = cert.delete_prefix("-----BEGIN MACHINE FILE-----\n")
+                      .delete_suffix("-----END MACHINE FILE-----\n")
+
+        dec  = Base64.decode64(payload)
+        json = JSON.parse(dec)
+
+        enc       = json.fetch('enc')
+        sig       = json.fetch('sig')
+        sig_bytes = Base64.strict_decode64(sig)
+
+        verify_key = Ed25519::VerifyKey.new([account.ed25519_public_key].pack('H*'))
+        verify     = -> {
+          verify_key.verify(sig_bytes, "machine/#{enc}")
+        }
+
+        expect { verify.call }.to_not raise_error
+        expect(verify.call).to be true
+      end
+    end
+  end
+
+  context 'when the account does not support the signing algorithm' do
+    context 'when the algorithm is ecdsa-p384' do
+      before do
+        machine # must be created before support is removed
+
+        allow(account).to receive(:ecdsa_p384_private_key).and_return(nil)
+      end
+
+      it 'should raise an error when algorithm is base64+ecdsa-p384' do
+        checkout = -> {
+          MachineCheckoutService.call(
+            account: account,
+            machine: machine,
+            algorithm: 'base64+ecdsa-p384',
+          )
+        }
+
+        expect { checkout.call }.to raise_error MachineCheckoutService::InvalidAlgorithmError
+      end
+
+      it 'should raise an error when algorithm is aes-256-gcm+ecdsa-p384' do
+        checkout = -> {
+          MachineCheckoutService.call(
+            account: account,
+            machine: machine,
+            algorithm: 'aes-256-gcm+ecdsa-p384',
+          )
+        }
+
+        expect { checkout.call }.to raise_error MachineCheckoutService::InvalidAlgorithmError
+      end
+
+      context 'when the signing scheme is ECDSA_P384_SIGN' do
+        let(:policy) { create(:policy, :ecdsa_p384_sign, account: account) }
+        let(:license) { create(:license, policy: policy, account: account) }
+
+        it 'should raise an error' do
+          checkout = -> {
+            MachineCheckoutService.call(
+              account: account,
+              machine: machine,
+            )
+          }
+
+          expect { checkout.call }.to raise_error MachineCheckoutService::InvalidAlgorithmError
+        end
+      end
+
+      context 'when the account signature algorithm is ecdsa-p384' do
+        let(:account) { create(:account, signature_algorithm: 'ecdsa-p384') }
+
+        it 'should fall back to the legacy algorithm' do
+          machine_file = MachineCheckoutService.call(
+            account: account,
+            machine: machine,
+          )
+
+          cert    = machine_file.certificate
+          payload = cert.delete_prefix("-----BEGIN MACHINE FILE-----\n")
+                        .delete_suffix("-----END MACHINE FILE-----\n")
+
+          dec  = Base64.decode64(payload)
+          json = JSON.parse(dec)
+
+          expect(json).to include(
+            'alg' => 'base64+ed25519'
+          )
+        end
+
+        it 'should sign the encoded payload' do
+          machine_file = MachineCheckoutService.call(
+            account: account,
+            machine: machine,
+          )
+
+          cert    = machine_file.certificate
+          payload = cert.delete_prefix("-----BEGIN MACHINE FILE-----\n")
+                        .delete_suffix("-----END MACHINE FILE-----\n")
+
+          dec  = Base64.decode64(payload)
+          json = JSON.parse(dec)
+
+          enc       = json.fetch('enc')
+          sig       = json.fetch('sig')
+          sig_bytes = Base64.strict_decode64(sig)
+
+          verify_key = Ed25519::VerifyKey.new([account.ed25519_public_key].pack('H*'))
+          verify     = -> {
+            verify_key.verify(sig_bytes, "machine/#{enc}")
+          }
+
+          expect { verify.call }.to_not raise_error
+          expect(verify.call).to be true
+        end
+      end
+    end
+
+    context 'when the algorithm is ml-dsa-87' do
+      before do
+        machine # must be created before support is removed
+
+        allow(Keygen).to receive(:ml_dsa?).and_return(false)
+      end
+
+      it 'should raise an error when algorithm is base64+ml-dsa-87' do
+        checkout = -> {
+          MachineCheckoutService.call(
+            account: account,
+            machine: machine,
+            algorithm: 'base64+ml-dsa-87',
+          )
+        }
+
+        expect { checkout.call }.to raise_error MachineCheckoutService::InvalidAlgorithmError
+      end
+
+      it 'should raise an error when algorithm is aes-256-gcm+ml-dsa-87' do
+        checkout = -> {
+          MachineCheckoutService.call(
+            account: account,
+            machine: machine,
+            algorithm: 'aes-256-gcm+ml-dsa-87',
+          )
+        }
+
+        expect { checkout.call }.to raise_error MachineCheckoutService::InvalidAlgorithmError
+      end
+
+      context 'when the signing scheme is ML_DSA_87_SIGN', :only_ml_dsa do
+        let(:policy) { create(:policy, :ml_dsa_87_sign, account: account) }
+        let(:license) { create(:license, policy: policy, account: account) }
+
+        it 'should raise an error' do
+          checkout = -> {
+            MachineCheckoutService.call(
+              account: account,
+              machine: machine,
+            )
+          }
+
+          expect { checkout.call }.to raise_error MachineCheckoutService::InvalidAlgorithmError
+        end
+      end
+
+      context 'when the account signature algorithm is ml-dsa-87', :only_ml_dsa do
+        let(:account) { create(:account, signature_algorithm: 'ml-dsa-87') }
+
+        it 'should fall back to ecdsa-p384' do
+          machine_file = MachineCheckoutService.call(
+            account: account,
+            machine: machine,
+          )
+
+          cert    = machine_file.certificate
+          payload = cert.delete_prefix("-----BEGIN MACHINE FILE-----\n")
+                        .delete_suffix("-----END MACHINE FILE-----\n")
+
+          dec  = Base64.decode64(payload)
+          json = JSON.parse(dec)
+
+          expect(json).to include(
+            'alg' => 'base64+ecdsa-p384'
+          )
+        end
+
+        it 'should sign the encoded payload' do
+          machine_file = MachineCheckoutService.call(
+            account: account,
+            machine: machine,
+          )
+
+          cert    = machine_file.certificate
+          payload = cert.delete_prefix("-----BEGIN MACHINE FILE-----\n")
+                        .delete_suffix("-----END MACHINE FILE-----\n")
+
+          dec  = Base64.decode64(payload)
+          json = JSON.parse(dec)
+
+          enc       = json.fetch('enc')
+          sig       = json.fetch('sig')
+          sig_bytes = Base64.strict_decode64(sig)
+
+          ec     = OpenSSL::PKey::EC.new(account.ecdsa_p384_public_key)
+          verify = -> {
+            ec.verify(OpenSSL::Digest::SHA384.new, sig_bytes, "machine/#{enc}")
+          }
+
+          expect { verify.call }.to_not raise_error
+          expect(verify.call).to be true
+        end
       end
     end
   end

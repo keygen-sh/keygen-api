@@ -13,14 +13,25 @@ class WebhookEndpoint < ApplicationRecord
   has_environment
   has_account
 
+  # NOTE(ezekg) The column has a legacy default, so we can't rely on nil to determine
+  #             whether or not an algorithm was provided.
+  before_validation -> { self.signature_algorithm = account.default_signature_algorithm },
+    unless: -> { signature_algorithm_came_from_user? || account.nil? },
+    on: :create
+
   before_create -> { self.api_version ||= account.api_version }
   before_save -> { self.subscriptions = subscriptions.uniq }, if: :subscriptions?
 
   validates :subscriptions, length: { minimum: 1, message: 'must have at least 1 webhook event subscription' }
   validates :url, url: { protocols: %w[https] }, length: { maximum: 4.kilobytes }, presence: true
   validates :signature_algorithm,
-    inclusion: { in: %w[ed25519 rsa-pss-sha256 rsa-sha256 ecdsa-p256], message: 'unsupported signature algorithm' },
+    inclusion: { in: %w[ed25519 rsa-pss-sha256 rsa-sha256 ecdsa-p256 ecdsa-p384 ml-dsa-87], message: 'unsupported signature algorithm' },
     allow_nil: true
+
+  validate if: -> { signature_algorithm? && signature_algorithm_changed? && account.present? } do
+    errors.add :signature_algorithm, :not_supported, message: 'unsupported signature algorithm' unless
+      account.supports_signature_algorithm?(signature_algorithm)
+  end
 
   validates :api_version,
     allow_nil: true,

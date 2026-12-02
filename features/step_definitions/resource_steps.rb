@@ -522,6 +522,10 @@ Given /^the current account has (\d+) "([^\"]*)" using "([^\"]*)"$/ do |count, r
       @crypt << create(resource.singularize.underscore, :ed25519_sign, account: @account, key: SecureRandom.hex)
     when 'ECDSA_P256_SIGN'
       @crypt << create(resource.singularize.underscore, :ecdsa_p256_sign, account: @account, key: SecureRandom.hex)
+    when 'ECDSA_P384_SIGN'
+      @crypt << create(resource.singularize.underscore, :ecdsa_p384_sign, account: @account, key: SecureRandom.hex)
+    when 'ML_DSA_87_SIGN'
+      @crypt << create(resource.singularize.underscore, :ml_dsa_87_sign, account: @account, key: SecureRandom.hex)
     end
   end
 end

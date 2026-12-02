@@ -3996,6 +3996,69 @@ Feature: Create policy
     And sidekiq should have 1 "event-log" job
     And sidekiq should have 1 "request-log" job
 
+  Scenario: Admin creates a policy using scheme ECDSA_P384_SIGN for their account
+    Given I am an admin of account "test1"
+    And the current account is "test1"
+    And the current account has 2 "webhook-endpoints"
+    And the current account has 1 "product"
+    And I use an authentication token
+    When I send a POST request to "/accounts/test1/policies" with the following:
+      """
+      {
+        "data": {
+          "type": "policies",
+          "attributes": { "name": "ECDSA P-384", "scheme": "ECDSA_P384_SIGN" },
+          "relationships": {
+            "product": {
+              "data": {
+                "type": "products",
+                "id": "$products[0]"
+              }
+            }
+          }
+        }
+      }
+      """
+    Then the response status should be "201"
+    And the response body should be a "policy" with the scheme "ECDSA_P384_SIGN"
+    And the response body should be a "policy" that is not encrypted
+    And the response body should be a "policy" with the name "ECDSA P-384"
+    And sidekiq should have 2 "webhook" jobs
+    And sidekiq should have 1 "event-log" job
+    And sidekiq should have 1 "request-log" job
+
+  @ml-dsa
+  Scenario: Admin creates a policy using scheme ML_DSA_87_SIGN for their account
+    Given I am an admin of account "test1"
+    And the current account is "test1"
+    And the current account has 2 "webhook-endpoints"
+    And the current account has 1 "product"
+    And I use an authentication token
+    When I send a POST request to "/accounts/test1/policies" with the following:
+      """
+      {
+        "data": {
+          "type": "policies",
+          "attributes": { "name": "ML-DSA", "scheme": "ML_DSA_87_SIGN" },
+          "relationships": {
+            "product": {
+              "data": {
+                "type": "products",
+                "id": "$products[0]"
+              }
+            }
+          }
+        }
+      }
+      """
+    Then the response status should be "201"
+    And the response body should be a "policy" with the scheme "ML_DSA_87_SIGN"
+    And the response body should be a "policy" that is not encrypted
+    And the response body should be a "policy" with the name "ML-DSA"
+    And sidekiq should have 2 "webhook" jobs
+    And sidekiq should have 1 "event-log" job
+    And sidekiq should have 1 "request-log" job
+
   Scenario: Admin creates a legacy encrypted policy without a scheme for their account
     Given I am an admin of account "test1"
     And the current account is "test1"

@@ -71,6 +71,16 @@ FactoryBot.define do
       encrypted { false }
     end
 
+    trait :ecdsa_p384_sign do
+      scheme    { 'ECDSA_P384_SIGN' }
+      encrypted { false }
+    end
+
+    trait :ml_dsa_87_sign do
+      scheme    { 'ML_DSA_87_SIGN' }
+      encrypted { false }
+    end
+
     trait :day_check_in do
       require_check_in        { true }
       check_in_interval       { 'day' }

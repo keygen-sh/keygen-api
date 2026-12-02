@@ -25,6 +25,8 @@ class Policy < ApplicationRecord
     RSA_2048_PKCS1_PSS_SIGN_V2
     ED25519_SIGN
     ECDSA_P256_SIGN
+    ECDSA_P384_SIGN
+    ML_DSA_87_SIGN
   ].freeze
 
   MACHINE_UNIQUENESS_STRATEGIES = %w[
@@ -203,6 +205,12 @@ class Policy < ApplicationRecord
   validates :check_in_interval_count, inclusion: { in: 1..365, message: "must be a number between 1 and 365 inclusive" }, if: :requires_check_in?
   validates :scheme, inclusion: { in: %w[LEGACY_ENCRYPT], message: "unsupported encryption scheme (scheme must be LEGACY_ENCRYPT for legacy encrypted policies)" }, if: :encrypted?
   validates :scheme, inclusion: { in: CRYPTO_SCHEMES, message: "unsupported signing scheme" }, if: :scheme?
+  validate on: :create, if: -> { scheme.in?(%w[ECDSA_P384_SIGN ML_DSA_87_SIGN]) && account.present? } do
+    algorithm = scheme == 'ML_DSA_87_SIGN' ? 'ml-dsa-87' : 'ecdsa-p384'
+
+    errors.add :scheme, :not_supported, message: "unsupported signing scheme" unless
+      account.supports_signature_algorithm?(algorithm)
+  end
   validates :machine_uniqueness_strategy, inclusion: { in: MACHINE_UNIQUENESS_STRATEGIES, message: "unsupported machine uniqueness strategy" }, allow_nil: true
   validates :machine_matching_strategy, inclusion: { in: MACHINE_MATCHING_STRATEGIES, message: "unsupported machine matching strategy" }, allow_nil: true
   validates :component_uniqueness_strategy, inclusion: { in: COMPONENT_UNIQUENESS_STRATEGIES, message: "unsupported component uniqueness strategy" }, allow_nil: true

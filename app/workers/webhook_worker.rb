@@ -80,10 +80,11 @@ class WebhookWorker < BaseWorker
     date     = Time.current
     httpdate = date.httpdate
     uri      = URI.parse(endpoint.url)
-    digest   = generate_digest_header(body:)
-    sig      = generate_signature_header(
+    algorithm = endpoint.signature_algorithm.presence || :ed25519
+    digest    = generate_digest_header(body:, algorithm:)
+    sig       = generate_signature_header(
       account: account,
-      algorithm: endpoint.signature_algorithm.presence || :ed25519,
+      algorithm: algorithm,
       keyid: nil,
       date: httpdate,
       method: 'POST',
@@ -91,6 +92,11 @@ class WebhookWorker < BaseWorker
       uri: [uri.path.presence || '/', uri.query.presence].compact.join('?'),
       digest: digest,
     )
+
+    # NOTE(ezekg) Never deliver an unsigned webhook for our newer algorithms, e.g. when
+    #             the worker's runtime doesn't support ml-dsa. Fail so that we retry.
+    raise "failed to sign webhook event using #{algorithm}" if
+      sig.nil? && algorithm.to_s.in?(SignatureMethods::CNSA_SIGNATURE_ALGORITHMS)
 
     headers = {
       'User-Agent' => "Keygen/#{target_version} (+https://keygen.sh/docs/api/webhooks/)",
