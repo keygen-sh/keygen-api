@@ -58,6 +58,17 @@ module Keygen
     def ee?    = ENV['KEYGEN_EDITION'] == 'EE'
     def ce?    = !ee?
 
+    # ml-dsa requires openssl >= 3.5, which isn't guaranteed everywhere yet
+    def ml_dsa?
+      return @ml_dsa if defined?(@ml_dsa)
+
+      @ml_dsa = begin
+        OpenSSL::PKey.generate_key('ML-DSA-87').present?
+      rescue StandardError
+        false
+      end
+    end
+
     def cloud?       = ee? && multiplayer? && (ENV['KEYGEN_HOST'] in 'api.keygen.sh' | 'api.keygen.dev')
     def self_hosted? = !cloud?
 
