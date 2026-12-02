@@ -6,6 +6,9 @@ class AccountSerializer < BaseSerializer
   attribute :name
   attribute :slug
   attribute :api_version
+  attribute :signature_algorithm do
+    @object.default_signature_algorithm
+  end
   attribute :status
   attribute :protected
   attribute :created do
@@ -139,6 +142,14 @@ class AccountSerializer < BaseSerializer
         ecdsa: ecdsa_key,
       }
     }
+
+    # NOTE(ezekg) Newer keys may not exist for an account yet, e.g. cached accounts
+    #             during a deploy, or ml-dsa on runtimes without openssl >= 3.5.
+    meta[:keys][:ecdsaP384] = Base64.strict_encode64(@object.ecdsa_p384_public_key) if
+      @object.has_attribute?(:ecdsa_p384_public_key) && @object.ecdsa_p384_public_key.present?
+
+    meta[:keys][:mlDsa87] = Base64.strict_encode64(@object.ml_dsa_public_key) if
+      @object.has_attribute?(:ml_dsa_public_key) && @object.ml_dsa_public_key.present?
 
     if Keygen.cloud? && @object.slack_accepted_at?
       meta = {

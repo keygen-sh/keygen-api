@@ -411,6 +411,84 @@ Feature: Machine checkout actions
     And sidekiq should have 1 "event-log" job
     And sidekiq should have 1 "request-log" job
 
+  Scenario: Admin performs a machine checkout using ECDSA P-384 (POST)
+    Given the current account is "test1"
+    And the current account has 1 "webhook-endpoint"
+    And the current account has 1 "policy"
+    And the last "policy" has the following attributes:
+      """
+      { "scheme": "ECDSA_P384_SIGN" }
+      """
+    And the current account has 1 "license" for the last "policy"
+    And the current account has 1 "machine" for the last "license"
+    And I am an admin of account "test1"
+    And I use an authentication token
+    When I send a POST request to "/accounts/test1/machines/$0/actions/check-out"
+    Then the response status should be "200"
+    And the response body should be a "machine-file" with a certificate signed using "ecdsa-p384"
+    And sidekiq should have 1 "webhook" job
+    And sidekiq should have 1 "event-log" job
+    And sidekiq should have 1 "request-log" job
+
+  Scenario: Admin performs a machine checkout using ECDSA P-384 (GET)
+    Given the current account is "test1"
+    And the current account has 1 "webhook-endpoint"
+    And the current account has 1 "policy"
+    And the last "policy" has the following attributes:
+      """
+      { "scheme": "ECDSA_P384_SIGN" }
+      """
+    And the current account has 1 "license" for the last "policy"
+    And the current account has 1 "machine" for the last "license"
+    And I am an admin of account "test1"
+    And I use an authentication token
+    When I send a GET request to "/accounts/test1/machines/$0/actions/check-out"
+    Then the response status should be "200"
+    And the response should be a "MACHINE" certificate signed using "ecdsa-p384"
+    And sidekiq should have 1 "webhook" job
+    And sidekiq should have 1 "event-log" job
+    And sidekiq should have 1 "request-log" job
+
+  @ml-dsa
+  Scenario: Admin performs a machine checkout using ML-DSA (POST)
+    Given the current account is "test1"
+    And the current account has 1 "webhook-endpoint"
+    And the current account has 1 "policy"
+    And the last "policy" has the following attributes:
+      """
+      { "scheme": "ML_DSA_87_SIGN" }
+      """
+    And the current account has 1 "license" for the last "policy"
+    And the current account has 1 "machine" for the last "license"
+    And I am an admin of account "test1"
+    And I use an authentication token
+    When I send a POST request to "/accounts/test1/machines/$0/actions/check-out"
+    Then the response status should be "200"
+    And the response body should be a "machine-file" with a certificate signed using "ml-dsa-87"
+    And sidekiq should have 1 "webhook" job
+    And sidekiq should have 1 "event-log" job
+    And sidekiq should have 1 "request-log" job
+
+  @ml-dsa
+  Scenario: Admin performs a machine checkout using ML-DSA (GET)
+    Given the current account is "test1"
+    And the current account has 1 "webhook-endpoint"
+    And the current account has 1 "policy"
+    And the last "policy" has the following attributes:
+      """
+      { "scheme": "ML_DSA_87_SIGN" }
+      """
+    And the current account has 1 "license" for the last "policy"
+    And the current account has 1 "machine" for the last "license"
+    And I am an admin of account "test1"
+    And I use an authentication token
+    When I send a GET request to "/accounts/test1/machines/$0/actions/check-out"
+    Then the response status should be "200"
+    And the response should be a "MACHINE" certificate signed using "ml-dsa-87"
+    And sidekiq should have 1 "webhook" job
+    And sidekiq should have 1 "event-log" job
+    And sidekiq should have 1 "request-log" job
+
   Scenario: Admin performs a machine checkout with a custom algorithm (POST)
     Given time is frozen at "2022-10-16T14:52:48.000Z"
     And the current account is "test1"
@@ -466,6 +544,199 @@ Feature: Machine checkout actions
     And sidekiq should have 1 "event-log" job
     And sidekiq should have 1 "request-log" job
     And time is unfrozen
+
+  Scenario: Admin performs a machine checkout with a custom ECDSA P-384 algorithm (POST)
+    Given time is frozen at "2022-10-16T14:52:48.000Z"
+    And the current account is "test1"
+    And the current account has 1 "webhook-endpoint"
+    And the current account has 1 "machine"
+    And I am an admin of account "test1"
+    And I use an authentication token
+    When I send a POST request to "/accounts/test1/machines/$0/actions/check-out" with the following:
+      """
+      { "meta": { "algorithm": "aes-256-gcm+ecdsa-p384" } }
+      """
+    Then the response status should be "200"
+    And the response body should be a "machine-file" with the algorithm "aes-256-gcm+ecdsa-p384"
+    And the response body should be a "machine-file" with a certificate signed using "ecdsa-p384"
+    And the response body should be a "machine-file" with the following encrypted certificate data:
+      """
+      {
+        "data": {
+          "type": "machines",
+          "id": "$machines[0]"
+        }
+      }
+      """
+    And sidekiq should have 1 "webhook" job
+    And sidekiq should have 1 "event-log" job
+    And sidekiq should have 1 "request-log" job
+    And time is unfrozen
+
+  Scenario: Admin performs a machine checkout with a custom ECDSA P-384 algorithm (GET)
+    Given time is frozen at "2022-10-16T14:52:48.000Z"
+    And the current account is "test1"
+    And the current account has 1 "webhook-endpoint"
+    And the current account has 1 "policy" with the following:
+      """
+      { "scheme": "ED25519_SIGN" }
+      """
+    And the current account has 1 "license" for the last "policy"
+    And the current account has 1 "machine" for the last "license"
+    And I am an admin of account "test1"
+    And I use an authentication token
+    When I send a GET request to "/accounts/test1/machines/$0/actions/check-out?algorithm=base64%2Becdsa-p384"
+    Then the response status should be "200"
+    And the response should be a "MACHINE" certificate signed using "ecdsa-p384"
+    And the response should be a "MACHINE" certificate with the following encoded data:
+      """
+      {
+        "data": {
+          "type": "machines",
+          "id": "$machines[0]"
+        }
+      }
+      """
+    And sidekiq should have 1 "webhook" job
+    And sidekiq should have 1 "event-log" job
+    And sidekiq should have 1 "request-log" job
+    And time is unfrozen
+
+  @ml-dsa
+  Scenario: Admin performs a machine checkout with a custom ML-DSA algorithm (POST)
+    Given time is frozen at "2022-10-16T14:52:48.000Z"
+    And the current account is "test1"
+    And the current account has 1 "webhook-endpoint"
+    And the current account has 1 "machine"
+    And I am an admin of account "test1"
+    And I use an authentication token
+    When I send a POST request to "/accounts/test1/machines/$0/actions/check-out" with the following:
+      """
+      { "meta": { "algorithm": "aes-256-gcm+ml-dsa-87" } }
+      """
+    Then the response status should be "200"
+    And the response body should be a "machine-file" with the algorithm "aes-256-gcm+ml-dsa-87"
+    And the response body should be a "machine-file" with a certificate signed using "ml-dsa-87"
+    And the response body should be a "machine-file" with the following encrypted certificate data:
+      """
+      {
+        "data": {
+          "type": "machines",
+          "id": "$machines[0]"
+        }
+      }
+      """
+    And sidekiq should have 1 "webhook" job
+    And sidekiq should have 1 "event-log" job
+    And sidekiq should have 1 "request-log" job
+    And time is unfrozen
+
+  @ml-dsa
+  Scenario: Admin performs a machine checkout with a custom ML-DSA algorithm (GET)
+    Given time is frozen at "2022-10-16T14:52:48.000Z"
+    And the current account is "test1"
+    And the current account has 1 "webhook-endpoint"
+    And the current account has 1 "policy" with the following:
+      """
+      { "scheme": "ED25519_SIGN" }
+      """
+    And the current account has 1 "license" for the last "policy"
+    And the current account has 1 "machine" for the last "license"
+    And I am an admin of account "test1"
+    And I use an authentication token
+    When I send a GET request to "/accounts/test1/machines/$0/actions/check-out?algorithm=base64%2Bml-dsa-87"
+    Then the response status should be "200"
+    And the response should be a "MACHINE" certificate signed using "ml-dsa-87"
+    And the response should be a "MACHINE" certificate with the following encoded data:
+      """
+      {
+        "data": {
+          "type": "machines",
+          "id": "$machines[0]"
+        }
+      }
+      """
+    And sidekiq should have 1 "webhook" job
+    And sidekiq should have 1 "event-log" job
+    And sidekiq should have 1 "request-log" job
+    And time is unfrozen
+
+  Scenario: Admin performs a machine checkout for an account with an ECDSA P-384 signature algorithm (POST)
+    Given the current account is "test1"
+    And the current account has the following attributes:
+      """
+      { "signatureAlgorithm": "ecdsa-p384" }
+      """
+    And the current account has 1 "webhook-endpoint"
+    And the current account has 1 "machine"
+    And I am an admin of account "test1"
+    And I use an authentication token
+    When I send a POST request to "/accounts/test1/machines/$0/actions/check-out"
+    Then the response status should be "200"
+    And the response body should be a "machine-file" with the algorithm "base64+ecdsa-p384"
+    And the response body should be a "machine-file" with a certificate signed using "ecdsa-p384"
+    And the response body should be a "machine-file" with the following encoded certificate data:
+      """
+      {
+        "data": {
+          "type": "machines",
+          "id": "$machines[0]"
+        }
+      }
+      """
+    And sidekiq should have 1 "webhook" job
+    And sidekiq should have 1 "event-log" job
+    And sidekiq should have 1 "request-log" job
+
+  Scenario: Admin performs a machine checkout for an account with an ECDSA P-384 signature algorithm (GET)
+    Given the current account is "test1"
+    And the current account has the following attributes:
+      """
+      { "signatureAlgorithm": "ecdsa-p384" }
+      """
+    And the current account has 1 "webhook-endpoint"
+    And the current account has 1 "machine"
+    And I am an admin of account "test1"
+    And I use an authentication token
+    When I send a GET request to "/accounts/test1/machines/$0/actions/check-out"
+    Then the response status should be "200"
+    And the response should be a "MACHINE" certificate signed using "ecdsa-p384"
+    And the response should be a "MACHINE" certificate with the following encoded data:
+      """
+      {
+        "data": {
+          "type": "machines",
+          "id": "$machines[0]"
+        }
+      }
+      """
+    And sidekiq should have 1 "webhook" job
+    And sidekiq should have 1 "event-log" job
+    And sidekiq should have 1 "request-log" job
+
+  Scenario: Admin performs a machine checkout using Ed25519 for an account with an ECDSA P-384 signature algorithm (POST)
+    Given the current account is "test1"
+    And the current account has the following attributes:
+      """
+      { "signatureAlgorithm": "ecdsa-p384" }
+      """
+    And the current account has 1 "webhook-endpoint"
+    And the current account has 1 "policy"
+    And the last "policy" has the following attributes:
+      """
+      { "scheme": "ED25519_SIGN" }
+      """
+    And the current account has 1 "license" for the last "policy"
+    And the current account has 1 "machine" for the last "license"
+    And I am an admin of account "test1"
+    And I use an authentication token
+    When I send a POST request to "/accounts/test1/machines/$0/actions/check-out"
+    Then the response status should be "200"
+    And the response body should be a "machine-file" with the algorithm "base64+ed25519"
+    And the response body should be a "machine-file" with a certificate signed using "ed25519"
+    And sidekiq should have 1 "webhook" job
+    And sidekiq should have 1 "event-log" job
+    And sidekiq should have 1 "request-log" job
 
   Scenario: Admin performs a machine checkout with an invalid encoding algorithm (POST)
     Given the current account is "test1"

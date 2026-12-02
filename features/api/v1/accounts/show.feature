@@ -26,7 +26,9 @@ Feature: Show account
         "keys": {
           "ed25519": "$~accounts[0].ed25519_public_key",
           "rsa2048": "$~accounts[0].public_key",
-          "ecdsa": "$~accounts[0].ecdsa_public_key"
+          "ecdsa": "$~accounts[0].ecdsa_public_key",
+          "ecdsaP384": "$~accounts[0].ecdsa_p384_public_key",
+          "mlDsa87": "$~accounts[0].ml_dsa_public_key"
         }
       }
       """
@@ -372,6 +374,89 @@ Feature: Show account
       """
     When I send a GET request to "/accounts/test1"
     And the response should contain a valid "ecdsa-p256" signature header for "test1"
+    Then the response status should be "200"
+
+  Scenario: Admin retrieves their account, accepting an ecdsa-p384 signature algorithm
+    Given I am an admin of account "test1"
+    And I use an authentication token
+    And I send the following headers:
+      """
+      { "Keygen-Accept-Signature": "algorithm=\"ecdsa-p384\"" }
+      """
+    When I send a GET request to "/accounts/test1"
+    And the response should contain a valid "ecdsa-p384" signature header for "test1"
+    Then the response status should be "200"
+
+  @ml-dsa
+  Scenario: Admin retrieves their account, accepting an ml-dsa-87 signature algorithm
+    Given I am an admin of account "test1"
+    And I use an authentication token
+    And I send the following headers:
+      """
+      { "Keygen-Accept-Signature": "algorithm=\"ml-dsa-87\"" }
+      """
+    When I send a GET request to "/accounts/test1"
+    And the response should contain a valid "ml-dsa-87" signature header for "test1"
+    Then the response status should be "200"
+
+  Scenario: Admin retrieves their account, accepting no signature algorithm (legacy account)
+    Given I am an admin of account "test1"
+    And I use an authentication token
+    And I send the following headers:
+      """
+      { "Keygen-Accept-Signature": null }
+      """
+    When I send a GET request to "/accounts/test1"
+    And the response should contain a valid "ed25519" signature header for "test1"
+    Then the response status should be "200"
+    And the response body should be an "account" with the signatureAlgorithm "ed25519"
+
+  Scenario: Admin retrieves their account, accepting no signature algorithm (ecdsa-p384 account)
+    Given the account "test1" has the following attributes:
+      """
+      { "signatureAlgorithm": "ecdsa-p384" }
+      """
+    And I am an admin of account "test1"
+    And I use an authentication token
+    And I send the following headers:
+      """
+      { "Keygen-Accept-Signature": null }
+      """
+    When I send a GET request to "/accounts/test1"
+    And the response should contain a valid "ecdsa-p384" signature header for "test1"
+    Then the response status should be "200"
+    And the response body should be an "account" with the signatureAlgorithm "ecdsa-p384"
+
+  @ml-dsa
+  Scenario: Admin retrieves their account, accepting no signature algorithm (ml-dsa-87 account)
+    Given the account "test1" has the following attributes:
+      """
+      { "signatureAlgorithm": "ml-dsa-87" }
+      """
+    And I am an admin of account "test1"
+    And I use an authentication token
+    And I send the following headers:
+      """
+      { "Keygen-Accept-Signature": null }
+      """
+    When I send a GET request to "/accounts/test1"
+    And the response should contain a valid "ml-dsa-87" signature header for "test1"
+    Then the response status should be "200"
+    And the response body should be an "account" with the signatureAlgorithm "ml-dsa-87"
+
+  Scenario: Admin retrieves their account, accepting an ed25519 signature algorithm (ecdsa-p384 account)
+    Given the account "test1" has the following attributes:
+      """
+      { "signatureAlgorithm": "ecdsa-p384" }
+      """
+    And I am an admin of account "test1"
+    And I use an authentication token
+    And I send the following headers:
+      """
+      { "Keygen-Accept-Signature": "algorithm=\"ed25519\"" }
+      """
+    When I send a GET request to "/accounts/test1"
+    And the response should contain a valid "ed25519" signature header for "test1"
     Then the response status should be "200"
 
   Scenario: Admin retrieves their account, accepting an invalid signature algorithm

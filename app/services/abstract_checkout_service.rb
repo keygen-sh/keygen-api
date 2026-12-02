@@ -16,6 +16,8 @@ class AbstractCheckoutService < BaseService
     rsa-pss-sha256
     rsa-sha256
     ecdsa-p256
+    ecdsa-p384
+    ml-dsa-87
   ].freeze
 
   def initialize(account:, encrypt: false, sign: true, algorithm: nil, ttl: 1.month, include: [], api_version: nil)
@@ -30,7 +32,7 @@ class AbstractCheckoutService < BaseService
 
     @algorithm = algorithm.presence || begin
       enc = encrypt ? DEFAULT_ENCRYPTION_ALGORITHM : DEFAULT_ENCODING_ALGORITHM
-      sig = sign == true || sign.blank? ? DEFAULT_SIGNING_ALGORITHM : sign
+      sig = sign == true || sign.blank? ? account.default_signature_algorithm : sign
 
       "#{enc}+#{sig}"
     end
@@ -41,6 +43,9 @@ class AbstractCheckoutService < BaseService
 
     raise InvalidAlgorithmError, 'invalid signing algorithm' unless
       signing_algorithm.in?(SIGNING_ALGORITHMS)
+
+    raise InvalidAlgorithmError, 'unsupported signing algorithm' unless
+      account.supports_signature_algorithm?(signing_algorithm)
 
     @renderer    = Keygen::JSONAPI::Renderer.new(account:, api_version:, context: :checkout)
     @account     = account
@@ -53,6 +58,10 @@ class AbstractCheckoutService < BaseService
                      account.private_key
                    when ecdsa?
                      account.ecdsa_private_key
+                   when ecdsa_p384?
+                     account.ecdsa_p384_private_key
+                   when ml_dsa?
+                     account.ml_dsa_private_key
                    end
   end
 
@@ -74,12 +83,14 @@ class AbstractCheckoutService < BaseService
   def signing_algorithm    = @signing_algorithm    ||= algorithm_parts.second
   alias :encoding_algorithm :encryption_algorithm
 
-  def encrypted? = encryption_algorithm.in?(ENCRYPTION_ALGORITHMS)
-  def encoded?   = encoding_algorithm.in?(ENCODING_ALGORITHMS)
-  def ed25519?   = signing_algorithm == 'ed25519'
-  def rsa?       = signing_algorithm.in?(%w[rsa-pss-sha256 rsa-sha256])
-  def ecdsa?     = signing_algorithm == 'ecdsa-p256'
-  def ttl?       = ttl.present?
+  def encrypted?  = encryption_algorithm.in?(ENCRYPTION_ALGORITHMS)
+  def encoded?    = encoding_algorithm.in?(ENCODING_ALGORITHMS)
+  def ed25519?    = signing_algorithm == 'ed25519'
+  def rsa?        = signing_algorithm.in?(%w[rsa-pss-sha256 rsa-sha256])
+  def ecdsa?      = signing_algorithm == 'ecdsa-p256'
+  def ecdsa_p384? = signing_algorithm == 'ecdsa-p384'
+  def ml_dsa?     = signing_algorithm == 'ml-dsa-87'
+  def ttl?        = ttl.present?
 
   def encrypt(value, secret:)
     aes = OpenSSL::Cipher.new(encryption_algorithm)
@@ -125,6 +136,12 @@ class AbstractCheckoutService < BaseService
     when 'ecdsa-p256'
       ec  = OpenSSL::PKey::EC.new(private_key)
       sig = ec.sign(OpenSSL::Digest::SHA256.new, data)
+    when 'ecdsa-p384'
+      ec  = OpenSSL::PKey::EC.new(private_key)
+      sig = ec.sign(OpenSSL::Digest::SHA384.new, data)
+    when 'ml-dsa-87'
+      ml_dsa = OpenSSL::PKey.read(private_key)
+      sig    = ml_dsa.sign(nil, data)
     else
       raise InvalidAlgorithmError, 'signing algorithm is not supported'
     end

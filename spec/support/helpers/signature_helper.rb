@@ -46,9 +46,7 @@ class SignatureHelper
 
     sig_bytes    = Base64.strict_decode64(sig_attrs[:signature])
     sha256       = OpenSSL::Digest::SHA256.new
-    digest_bytes = sha256.digest(body.presence || '')
-    enc_digest   = Base64.strict_encode64(digest_bytes)
-    digest       = "sha-256=#{enc_digest}"
+    digest       = self.digest(body:, signature_algorithm:)
     signing_data = [
       "(request-target): #{method.downcase} #{uri.presence || '/'}",
       "host: #{host}",
@@ -74,9 +72,24 @@ class SignatureHelper
     when 'ecdsa-p256'
       pub = OpenSSL::PKey::EC.new(account.ecdsa_public_key)
       ok  = pub.verify(sha256, sig_bytes, signing_data) rescue false
+    when 'ecdsa-p384'
+      pub = OpenSSL::PKey::EC.new(account.ecdsa_p384_public_key)
+      ok  = pub.verify(OpenSSL::Digest::SHA384.new, sig_bytes, signing_data) rescue false
+    when 'ml-dsa-87'
+      pub = OpenSSL::PKey.read(account.ml_dsa_public_key)
+      ok  = pub.verify(nil, sig_bytes, signing_data) rescue false
     end
 
     ok
+  end
+
+  # cnsa 2.0 algorithms use a sha-512 digest, everything else uses sha-256
+  def self.digest(body:, signature_algorithm:)
+    if signature_algorithm.in?(%w[ecdsa-p384 ml-dsa-87])
+      "sha-512=#{Base64.strict_encode64(OpenSSL::Digest::SHA512.digest(body.presence || ''))}"
+    else
+      "sha-256=#{Base64.strict_encode64(OpenSSL::Digest::SHA256.digest(body.presence || ''))}"
+    end
   end
 
   def self.verify_legacy(account:, signature:, body:)

@@ -1110,6 +1110,10 @@ class License < ApplicationRecord
       generate_ed25519_signed_key!
     when "ECDSA_P256_SIGN"
       generate_ecdsa_p256_signed_key!
+    when "ECDSA_P384_SIGN"
+      generate_ecdsa_p384_signed_key!
+    when "ML_DSA_87_SIGN"
+      generate_ml_dsa_87_signed_key!
     end
 
     raise ActiveRecord::RecordInvalid if key.nil?
@@ -1235,6 +1239,26 @@ class License < ApplicationRecord
     encoded_license_key = Base64.urlsafe_encode64(seed_key)
     signing_data = "key/#{encoded_license_key}"
     sig = signing_key.sign(OpenSSL::Digest::SHA256.new, signing_data)
+    encoded_sig = Base64.urlsafe_encode64(sig)
+
+    self.key = "#{signing_data}.#{encoded_sig}"
+  end
+
+  def generate_ecdsa_p384_signed_key!
+    signing_key = OpenSSL::PKey::EC.new(account.ecdsa_p384_private_key)
+    encoded_license_key = Base64.urlsafe_encode64(seed_key)
+    signing_data = "key/#{encoded_license_key}"
+    sig = signing_key.sign(OpenSSL::Digest::SHA384.new, signing_data)
+    encoded_sig = Base64.urlsafe_encode64(sig)
+
+    self.key = "#{signing_data}.#{encoded_sig}"
+  end
+
+  def generate_ml_dsa_87_signed_key!
+    signing_key = OpenSSL::PKey.read(account.ml_dsa_private_key)
+    encoded_license_key = Base64.urlsafe_encode64(seed_key)
+    signing_data = "key/#{encoded_license_key}"
+    sig = signing_key.sign(nil, signing_data)
     encoded_sig = Base64.urlsafe_encode64(sig)
 
     self.key = "#{signing_data}.#{encoded_sig}"

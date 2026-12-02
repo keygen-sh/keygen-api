@@ -37,7 +37,9 @@ Feature: Update account
         "keys": {
           "ed25519": "$~accounts[0].ed25519_public_key",
           "rsa2048": "$~accounts[0].public_key",
-          "ecdsa": "$~accounts[0].ecdsa_public_key"
+          "ecdsa": "$~accounts[0].ecdsa_public_key",
+          "ecdsaP384": "$~accounts[0].ecdsa_p384_public_key",
+          "mlDsa87": "$~accounts[0].ml_dsa_public_key"
         }
       }
       """
@@ -216,6 +218,129 @@ Feature: Update account
           "pointer": "/data/attributes/apiVersion"
         }
       }
+      """
+    And sidekiq should have 0 "webhook" jobs
+    And sidekiq should have 0 "event-log" jobs
+    And sidekiq should have 0 "request-log" jobs
+
+  Scenario: Admin updates the name for their account (legacy signature algorithm)
+    Given I am an admin of account "test1"
+    And the account "test1" has 1 "webhook-endpoint"
+    And I use an authentication token
+    When I send a PATCH request to "/accounts/test1" with the following:
+      """
+      {
+        "data": {
+          "type": "accounts",
+          "attributes": {
+            "name": "Legacy Account"
+          }
+        }
+      }
+      """
+    Then the response status should be "200"
+    And the response body should be an "account" with the following attributes:
+      """
+      {
+        "name": "Legacy Account",
+        "signatureAlgorithm": "ed25519"
+      }
+      """
+    And the account "test1" should have the following attributes:
+      """
+      { "signatureAlgorithm": "ed25519" }
+      """
+    And sidekiq should have 1 "webhook" job
+    And sidekiq should have 1 "event-log" job
+    And sidekiq should have 0 "request-log" jobs
+
+  Scenario: Admin updates their account's signature algorithm to ecdsa-p384
+    Given I am an admin of account "test1"
+    And the account "test1" has 1 "webhook-endpoint"
+    And I use an authentication token
+    When I send a PATCH request to "/accounts/test1" with the following:
+      """
+      {
+        "data": {
+          "type": "accounts",
+          "attributes": {
+            "signatureAlgorithm": "ecdsa-p384"
+          }
+        }
+      }
+      """
+    Then the response status should be "200"
+    And the response body should be an "account" with the following attributes:
+      """
+      { "signatureAlgorithm": "ecdsa-p384" }
+      """
+    And the account "test1" should have the following attributes:
+      """
+      { "signatureAlgorithm": "ecdsa-p384" }
+      """
+    And sidekiq should have 1 "webhook" job
+    And sidekiq should have 1 "event-log" job
+    And sidekiq should have 0 "request-log" jobs
+
+  @ml-dsa
+  Scenario: Admin updates their account's signature algorithm to ml-dsa-87
+    Given I am an admin of account "test1"
+    And the account "test1" has 1 "webhook-endpoint"
+    And I use an authentication token
+    When I send a PATCH request to "/accounts/test1" with the following:
+      """
+      {
+        "data": {
+          "type": "accounts",
+          "attributes": {
+            "signatureAlgorithm": "ml-dsa-87"
+          }
+        }
+      }
+      """
+    Then the response status should be "200"
+    And the response body should be an "account" with the following attributes:
+      """
+      { "signatureAlgorithm": "ml-dsa-87" }
+      """
+    And the account "test1" should have the following attributes:
+      """
+      { "signatureAlgorithm": "ml-dsa-87" }
+      """
+    And sidekiq should have 1 "webhook" job
+    And sidekiq should have 1 "event-log" job
+    And sidekiq should have 0 "request-log" jobs
+
+  Scenario: Admin updates their account's signature algorithm to an invalid algorithm
+    Given I am an admin of account "test1"
+    And the account "test1" has 1 "webhook-endpoint"
+    And I use an authentication token
+    When I send a PATCH request to "/accounts/test1" with the following:
+      """
+      {
+        "data": {
+          "type": "accounts",
+          "attributes": {
+            "signatureAlgorithm": "sha1"
+          }
+        }
+      }
+      """
+    Then the response status should be "400"
+    And the response body should be an array of 1 error
+    And the first error should have the following properties:
+      """
+      {
+        "title": "Bad request",
+        "detail": "is invalid",
+        "source": {
+          "pointer": "/data/attributes/signatureAlgorithm"
+        }
+      }
+      """
+    And the account "test1" should have the following attributes:
+      """
+      { "signatureAlgorithm": "ed25519" }
       """
     And sidekiq should have 0 "webhook" jobs
     And sidekiq should have 0 "event-log" jobs

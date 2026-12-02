@@ -41,14 +41,14 @@ module SignatureHeaders
     return if
       current_account.nil?
 
-    accept_signature = request.headers['Keygen-Accept-Signature'].presence || DEFAULT_ACCEPT_SIGNATURE
+    accept_signature = request.headers['Keygen-Accept-Signature'].presence || default_accept_signature
     data = parse_accept_signature_header(accept_signature)
 
     raise Keygen::Error::BadRequestError, 'invalid accept-signature header (malformed)' unless
       data.present?
 
     raise Keygen::Error::BadRequestError, 'invalid accept-signature header (unsupported algorithm)' unless
-      supports_signature_algorithm?(data[:algorithm])
+      supports_signature_algorithm?(data[:algorithm]) && current_account.supports_signature_algorithm?(data[:algorithm])
 
     raise Keygen::Error::BadRequestError, 'invalid accept-signature header (keyid not found)' if
       data[:keyid].present? && data[:keyid] != current_account.id
@@ -67,7 +67,7 @@ module SignatureHeaders
       current_account.created_at < LEGACY_SIGNATURE_UNTIL
 
     # Skip non-legacy signature header if algorithm is invalid
-    accept_signature = request.headers['Keygen-Accept-Signature'].presence || DEFAULT_ACCEPT_SIGNATURE
+    accept_signature = request.headers['Keygen-Accept-Signature'].presence || default_accept_signature
     signature_params = parse_accept_signature_header(accept_signature)
     return unless
       signature_params.present?
@@ -75,10 +75,10 @@ module SignatureHeaders
     algorithm = signature_params[:algorithm]
     keyid     = signature_params[:keyid]
     return unless
-      algorithm.present? && supports_signature_algorithm?(algorithm)
+      algorithm.present? && supports_signature_algorithm?(algorithm) && current_account.supports_signature_algorithm?(algorithm)
 
     # Depending on the algorithm, we may have a digest as well
-    digest = generate_digest_header(body: body)
+    digest = generate_digest_header(body: body, algorithm: algorithm)
     sig    = generate_signature_header(
       account: current_account,
       algorithm: algorithm,
@@ -99,5 +99,14 @@ module SignatureHeaders
     response.headers['Keygen-Digest'] = digest
   rescue => e
     Keygen.logger.exception(e)
+  end
+
+  # NOTE(ezekg) Accounts without a signature algorithm retain the legacy default.
+  def default_accept_signature
+    algorithm = current_account&.default_signature_algorithm
+    return DEFAULT_ACCEPT_SIGNATURE if
+      algorithm.nil? || algorithm == SignatureMethods::DEFAULT_SIGNATURE_ALGORITHM
+
+    %(algorithm="#{algorithm}")
   end
 end

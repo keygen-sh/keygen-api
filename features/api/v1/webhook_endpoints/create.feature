@@ -196,6 +196,119 @@ Feature: Create webhook endpoint
     And the response body should be a "webhook-endpoint" with the signatureAlgorithm "rsa-sha256"
     And the response should contain a valid signature header for "test1"
 
+  Scenario: Admin creates a webhook endpoint for their account with an ECDSA P-256 signature algorithm
+    Given I am an admin of account "test1"
+    And the current account is "test1"
+    And I use an authentication token
+    When I send a POST request to "/accounts/test1/webhook-endpoints" with the following:
+      """
+      {
+        "data": {
+          "type": "webhook-endpoint",
+          "attributes": {
+            "url": "https://example.com",
+            "signatureAlgorithm": "ecdsa-p256"
+          }
+        }
+      }
+      """
+    Then the response status should be "201"
+    And the response body should be a "webhook-endpoint" with the url "https://example.com"
+    And the response body should be a "webhook-endpoint" with the signatureAlgorithm "ecdsa-p256"
+    And the response should contain a valid signature header for "test1"
+
+  Scenario: Admin creates a webhook endpoint for their account with an ECDSA P-384 signature algorithm
+    Given I am an admin of account "test1"
+    And the current account is "test1"
+    And I use an authentication token
+    When I send a POST request to "/accounts/test1/webhook-endpoints" with the following:
+      """
+      {
+        "data": {
+          "type": "webhook-endpoint",
+          "attributes": {
+            "url": "https://example.com",
+            "signatureAlgorithm": "ecdsa-p384"
+          }
+        }
+      }
+      """
+    Then the response status should be "201"
+    And the response body should be a "webhook-endpoint" with the url "https://example.com"
+    And the response body should be a "webhook-endpoint" with the signatureAlgorithm "ecdsa-p384"
+    And the response should contain a valid signature header for "test1"
+
+  @ml-dsa
+  Scenario: Admin creates a webhook endpoint for their account with an ML-DSA signature algorithm
+    Given I am an admin of account "test1"
+    And the current account is "test1"
+    And I use an authentication token
+    When I send a POST request to "/accounts/test1/webhook-endpoints" with the following:
+      """
+      {
+        "data": {
+          "type": "webhook-endpoint",
+          "attributes": {
+            "url": "https://example.com",
+            "signatureAlgorithm": "ml-dsa-87"
+          }
+        }
+      }
+      """
+    Then the response status should be "201"
+    And the response body should be a "webhook-endpoint" with the url "https://example.com"
+    And the response body should be a "webhook-endpoint" with the signatureAlgorithm "ml-dsa-87"
+    And the response should contain a valid signature header for "test1"
+
+  Scenario: Admin creates a webhook endpoint for their account that has an ECDSA P-384 signature algorithm
+    Given I am an admin of account "test1"
+    And the current account is "test1"
+    And the current account has the following attributes:
+      """
+      { "signatureAlgorithm": "ecdsa-p384" }
+      """
+    And I use an authentication token
+    When I send a POST request to "/accounts/test1/webhook-endpoints" with the following:
+      """
+      {
+        "data": {
+          "type": "webhook-endpoint",
+          "attributes": {
+            "url": "https://example.com"
+          }
+        }
+      }
+      """
+    Then the response status should be "201"
+    And the response body should be a "webhook-endpoint" with the url "https://example.com"
+    And the response body should be a "webhook-endpoint" with the signatureAlgorithm "ecdsa-p384"
+    And the response should contain a valid signature header for "test1"
+
+  Scenario: Admin creates a webhook endpoint with an Ed25519 signature algorithm for their account that has an ECDSA P-384 signature algorithm
+    Given I am an admin of account "test1"
+    And the current account is "test1"
+    And the current account has the following attributes:
+      """
+      { "signatureAlgorithm": "ecdsa-p384" }
+      """
+    And I use an authentication token
+    When I send a POST request to "/accounts/test1/webhook-endpoints" with the following:
+      """
+      {
+        "data": {
+          "type": "webhook-endpoint",
+          "attributes": {
+            "url": "https://example.com",
+            "signatureAlgorithm": "ed25519"
+          }
+        }
+      }
+      """
+    Then the response status should be "201"
+    And the response body should be a "webhook-endpoint" with the url "https://example.com"
+    And the response body should be a "webhook-endpoint" with the signatureAlgorithm "ed25519"
+    And the response should contain a valid signature header for "test1"
+
   Scenario: Admin creates a webhook endpoint for their account with an invalid signature algorithm
     Given I am an admin of account "test1"
     And the current account is "test1"
