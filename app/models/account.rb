@@ -76,7 +76,7 @@ class Account < ApplicationRecord
   tracks_nested_attributes_for :plan
 
   encrypts :ed25519_private_key
-  LEGACY_SIGNATURE_ALGORITHM = 'ed25519'
+  DEFAULT_SIGNATURE_ALGORITHM = 'ed25519'
   SIGNATURE_ALGORITHMS       = %w[
     ed25519
     rsa-pss-sha256
@@ -242,10 +242,10 @@ class Account < ApplicationRecord
   #             a certain algorithm, and substituting another breaks verification.
   def default_signature_algorithm
     # NOTE(ezekg) cached accounts may predate the column during a deploy
-    return LEGACY_SIGNATURE_ALGORITHM unless
+    return DEFAULT_SIGNATURE_ALGORITHM unless
       has_attribute?(:signature_algorithm)
 
-    signature_algorithm.presence || LEGACY_SIGNATURE_ALGORITHM
+    signature_algorithm.presence || DEFAULT_SIGNATURE_ALGORITHM
   end
 
   # whether or not the account is able to sign using the given algorithm, i.e. newer

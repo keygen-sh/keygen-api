@@ -399,7 +399,7 @@ Feature: Show account
     And the response should contain a valid "ml-dsa-87" signature header for "test1"
     Then the response status should be "200"
 
-  Scenario: Admin retrieves their account, accepting no signature algorithm (legacy account)
+  Scenario: Admin retrieves their account, accepting no signature algorithm (default)
     Given I am an admin of account "test1"
     And I use an authentication token
     And I send the following headers:
