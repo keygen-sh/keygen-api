@@ -118,27 +118,14 @@ describe Policy, type: :model do
         expect(policy).to be_valid
       end
 
-      it 'should be valid when ECDSA_P384_SIGN' do
-        policy = build(:policy, :ecdsa_p384_sign, account:)
+      # signed keys are soft-deprecated, so newer algorithms are intentionally unsupported
+      %w[ECDSA_P384_SIGN ML_DSA_87_SIGN].each do |scheme|
+        it "should not be valid when #{scheme}" do
+          policy = build(:policy, account:, scheme:, encrypted: false)
 
-        expect(policy).to be_valid
-        expect { policy.save! }.to_not raise_error
-        expect(policy.reload.scheme).to eq 'ECDSA_P384_SIGN'
-      end
-
-      it 'should be valid when ML_DSA_87_SIGN' do
-        policy = build(:policy, :ml_dsa_87_sign, account:)
-
-        expect(policy).to be_valid
-        expect { policy.save! }.to_not raise_error
-        expect(policy.reload.scheme).to eq 'ML_DSA_87_SIGN'
-      end
-
-      it 'should not be valid when unsupported' do
-        policy = build(:policy, account:, scheme: 'ECDSA_P521_SIGN', encrypted: false)
-
-        expect(policy).to_not be_valid
-        expect(policy.errors[:scheme]).to include 'unsupported signing scheme'
+          expect(policy).to_not be_valid
+          expect(policy.errors[:scheme]).to include 'unsupported signing scheme'
+        end
       end
     end
   end
