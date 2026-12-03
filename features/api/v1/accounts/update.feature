@@ -282,7 +282,6 @@ Feature: Update account
     And sidekiq should have 1 "event-log" job
     And sidekiq should have 0 "request-log" jobs
 
-  @ml-dsa
   Scenario: Admin updates their account's signature algorithm to ml-dsa-87
     Given I am an admin of account "test1"
     And the account "test1" has 1 "webhook-endpoint"

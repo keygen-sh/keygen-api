@@ -5933,7 +5933,6 @@ Feature: License validation actions
     And sidekiq should have 1 "event-log" job
     And sidekiq should have 1 "request-log" job
 
-  @ml-dsa
   Scenario: An admin validates a license using scheme ML_DSA_87_SIGN
     Given I am an admin of account "test1"
     And the current account is "test1"

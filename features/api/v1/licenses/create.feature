@@ -4121,7 +4121,6 @@ Feature: Create license
     And sidekiq should have 1 "event-log" job
     And sidekiq should have 1 "request-log" job
 
-  @ml-dsa
   Scenario: Admin creates a license using scheme ML_DSA_87_SIGN for a user of their account
     Given I am an admin of account "test1"
     And the current account is "test1"
@@ -4263,7 +4262,6 @@ Feature: Create license
     And sidekiq should have 1 "event-log" job
     And sidekiq should have 1 "request-log" job
 
-  @ml-dsa
   Scenario: Admin creates a license using scheme ML_DSA_87_SIGN with a pre-determined key
     Given I am an admin of account "test1"
     And the current account is "test1"
@@ -4399,7 +4397,6 @@ Feature: Create license
     And sidekiq should have 1 "event-log" job
     And sidekiq should have 1 "request-log" job
 
-  @ml-dsa
   Scenario: Admin creates a license using scheme ML_DSA_87_SIGN with a short key
     Given I am an admin of account "test1"
     And the current account is "test1"
@@ -7737,7 +7734,6 @@ Feature: Create license
     And sidekiq should have 1 "event-log" job
     And sidekiq should have 1 "request-log" job
 
-  @ml-dsa
   Scenario: Admin creates a license using scheme ML_DSA_87_SIGN using template variables
     Given I am an admin of account "test1"
     And the current account is "test1"

@@ -439,7 +439,6 @@ Feature: License checkout actions
     And sidekiq should have 1 "event-log" job
     And sidekiq should have 1 "request-log" job
 
-  @ml-dsa
   Scenario: Admin performs a license checkout using ML-DSA (POST)
     Given the current account is "test1"
     And the current account has 1 "webhook-endpoint"
@@ -458,7 +457,6 @@ Feature: License checkout actions
     And sidekiq should have 1 "event-log" job
     And sidekiq should have 1 "request-log" job
 
-  @ml-dsa
   Scenario: Admin performs a license checkout using ML-DSA (GET)
     Given the current account is "test1"
     And the current account has 1 "webhook-endpoint"
@@ -588,7 +586,6 @@ Feature: License checkout actions
     And sidekiq should have 1 "request-log" job
     And time is unfrozen
 
-  @ml-dsa
   Scenario: Admin performs a license checkout with a custom ML-DSA algorithm (POST)
     Given time is frozen at "2022-10-16T14:52:48.000Z"
     And the current account is "test1"
@@ -617,7 +614,6 @@ Feature: License checkout actions
     And sidekiq should have 1 "request-log" job
     And time is unfrozen
 
-  @ml-dsa
   Scenario: Admin performs a license checkout with a custom ML-DSA algorithm (GET)
     Given time is frozen at "2022-10-16T14:52:48.000Z"
     And the current account is "test1"

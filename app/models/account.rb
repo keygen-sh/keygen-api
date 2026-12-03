@@ -107,15 +107,14 @@ class Account < ApplicationRecord
   before_create :generate_ed25519_keys!
   before_create :generate_ecdsa_keys!
   before_create :generate_ecdsa_p384_keys!
-  before_create :generate_ml_dsa_keys!, if: -> { Keygen.ml_dsa? }
+  before_create :generate_ml_dsa_keys!
 
-  # NOTE(ezekg) accounts that haven't been seeded yet, e.g. accounts created before the
-  #             runtime supported ml-dsa, obtain a keypair when they explicitly opt in.
+  # NOTE(ezekg) accounts that haven't been seeded yet obtain a keypair when they explicitly opt in
   before_update :generate_ecdsa_p384_keys!,
     if: -> { will_save_change_to_signature_algorithm? && signature_algorithm == 'ecdsa-p384' && ecdsa_p384_private_key.nil? }
 
   before_update :generate_ml_dsa_keys!,
-    if: -> { will_save_change_to_signature_algorithm? && signature_algorithm == 'ml-dsa-87' && ml_dsa_private_key.nil? && Keygen.ml_dsa? }
+    if: -> { will_save_change_to_signature_algorithm? && signature_algorithm == 'ml-dsa-87' && ml_dsa_private_key.nil? }
 
   after_commit :clear_cache!,
     on: %i[update destroy]
@@ -152,11 +151,6 @@ class Account < ApplicationRecord
       message: 'unsupported signature algorithm',
       in: SIGNATURE_ALGORITHMS,
     }
-
-  validate if: -> { has_attribute?(:signature_algorithm) && signature_algorithm_changed? && signature_algorithm == 'ml-dsa-87' } do
-    errors.add :signature_algorithm, :not_supported, message: 'unsupported signature algorithm (ml-dsa requires openssl >= 3.5)' unless
-      Keygen.ml_dsa?
-  end
 
   validate on: %i[create], if: -> { id_before_type_cast.present? } do
     errors.add :id, :invalid, message: 'must be a valid UUID' if
@@ -253,7 +247,7 @@ class Account < ApplicationRecord
   def supports_signature_algorithm?(algorithm)
     case algorithm.to_s.downcase
     when 'ml-dsa-87'
-      !!(Keygen.ml_dsa? && has_attribute?(:ml_dsa_private_key) && ml_dsa_private_key.present?)
+      !!(has_attribute?(:ml_dsa_private_key) && ml_dsa_private_key.present?)
     when 'ecdsa-p384'
       !!(has_attribute?(:ecdsa_p384_private_key) && ecdsa_p384_private_key.present?)
     else

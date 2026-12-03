@@ -126,7 +126,7 @@ describe Policy, type: :model do
         expect(policy.reload.scheme).to eq 'ECDSA_P384_SIGN'
       end
 
-      it 'should be valid when ML_DSA_87_SIGN', :only_ml_dsa do
+      it 'should be valid when ML_DSA_87_SIGN' do
         policy = build(:policy, :ml_dsa_87_sign, account:)
 
         expect(policy).to be_valid
@@ -143,16 +143,7 @@ describe Policy, type: :model do
         expect(policy.errors[:scheme]).to include 'unsupported signing scheme'
       end
 
-      it 'should not be valid when ML_DSA_87_SIGN without ml-dsa support' do
-        allow(Keygen).to receive(:ml_dsa?).and_return(false)
-
-        policy = build(:policy, :ml_dsa_87_sign, account:)
-
-        expect(policy).to_not be_valid
-        expect(policy.errors[:scheme]).to include 'unsupported signing scheme'
-      end
-
-      it 'should not be valid when ML_DSA_87_SIGN and account is missing key', :only_ml_dsa do
+      it 'should not be valid when ML_DSA_87_SIGN and account is missing key' do
         allow(account).to receive(:ml_dsa_private_key).and_return(nil)
 
         policy = build(:policy, :ml_dsa_87_sign, account:)
@@ -177,15 +168,6 @@ describe Policy, type: :model do
 
         expect(policy).to be_valid
         expect { policy.update!(name: 'ECDSA P-384') }.to_not raise_error
-      end
-
-      it 'should remain valid when ML_DSA_87_SIGN without ml-dsa support', :only_ml_dsa do
-        policy = create(:policy, :ml_dsa_87_sign, account:)
-
-        allow(Keygen).to receive(:ml_dsa?).and_return(false)
-
-        expect(policy).to be_valid
-        expect { policy.update!(name: 'ML-DSA-87') }.to_not raise_error
       end
     end
   end

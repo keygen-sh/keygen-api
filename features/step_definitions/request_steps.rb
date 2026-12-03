@@ -3,8 +3,7 @@
 World Rack::Test::Methods
 
 Before do
-  algorithms = %w[ed25519 rsa-pss-sha256 rsa-sha256 ecdsa-p256 ecdsa-p384]
-  algorithms << 'ml-dsa-87' if Keygen.ml_dsa? # requires openssl >= 3.5
+  algorithms = %w[ed25519 rsa-pss-sha256 rsa-sha256 ecdsa-p256 ecdsa-p384 ml-dsa-87]
 
   # Random accept signature
   header 'Keygen-Accept-Signature', %(algorithm="#{algorithms.sample}") if

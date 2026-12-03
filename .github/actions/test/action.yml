@@ -7,12 +7,16 @@ inputs:
 runs:
   using: composite
   steps:
-    - name: Install
-      uses: ruby/setup-ruby@v1
+    - name: Cache
+      uses: actions/cache@v4
       with:
-        ruby-version: '3.4.13'
-        bundler-cache: true
-        cache-version: 3
+        path: /usr/local/bundle
+        key: bundle-ruby-3.4.13-${{hashFiles('Gemfile.lock')}}
+    - name: Install
+      shell: bash
+      env:
+        BUNDLE_FROZEN: '1'
+      run: bundle check || bundle install --jobs 4
     - name: Setup
       shell: bash
       run: bundle exec rake test:setup

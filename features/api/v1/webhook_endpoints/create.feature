@@ -238,7 +238,6 @@ Feature: Create webhook endpoint
     And the response body should be a "webhook-endpoint" with the signatureAlgorithm "ecdsa-p384"
     And the response should contain a valid signature header for "test1"
 
-  @ml-dsa
   Scenario: Admin creates a webhook endpoint for their account with an ML-DSA signature algorithm
     Given I am an admin of account "test1"
     And the current account is "test1"

@@ -32,7 +32,7 @@ describe WebhookEndpoint, type: :model do
           expect(endpoint.reload.signature_algorithm).to eq 'ecdsa-p384'
         end
 
-        it 'should default to ml-dsa-87 for accounts using ml-dsa-87', :only_ml_dsa do
+        it 'should default to ml-dsa-87 for accounts using ml-dsa-87' do
           account  = create(:account, signature_algorithm: 'ml-dsa-87')
           endpoint = create(:webhook_endpoint, account:)
 
@@ -64,7 +64,7 @@ describe WebhookEndpoint, type: :model do
           end
         end
 
-        it 'should use ml-dsa-87', :only_ml_dsa do
+        it 'should use ml-dsa-87' do
           endpoint = create(:webhook_endpoint, account:, signature_algorithm: 'ml-dsa-87')
 
           expect(endpoint.signature_algorithm).to eq 'ml-dsa-87'
@@ -86,16 +86,7 @@ describe WebhookEndpoint, type: :model do
           expect(endpoint.errors[:signature_algorithm]).to include 'unsupported signature algorithm'
         end
 
-        it 'should not be valid when ml-dsa-87 without ml-dsa support' do
-          allow(Keygen).to receive(:ml_dsa?).and_return(false)
-
-          endpoint = build(:webhook_endpoint, account:, signature_algorithm: 'ml-dsa-87')
-
-          expect(endpoint).to_not be_valid
-          expect(endpoint.errors[:signature_algorithm]).to include 'unsupported signature algorithm'
-        end
-
-        it 'should not be valid when ml-dsa-87 and account is missing key', :only_ml_dsa do
+        it 'should not be valid when ml-dsa-87 and account is missing key' do
           allow(account).to receive(:ml_dsa_private_key).and_return(nil)
 
           endpoint = build(:webhook_endpoint, account:, signature_algorithm: 'ml-dsa-87')
@@ -136,7 +127,7 @@ describe WebhookEndpoint, type: :model do
         )
       end
 
-      it 'should update when ml-dsa-87', :only_ml_dsa do
+      it 'should update when ml-dsa-87' do
         endpoint = create(:webhook_endpoint, account:)
 
         expect { endpoint.update!(signature_algorithm: 'ml-dsa-87') }.to(
@@ -148,16 +139,6 @@ describe WebhookEndpoint, type: :model do
         endpoint = create(:webhook_endpoint, account:)
 
         expect(endpoint.update(signature_algorithm: 'ecdsa-p521')).to be false
-        expect(endpoint.errors[:signature_algorithm]).to include 'unsupported signature algorithm'
-        expect(endpoint.reload.signature_algorithm).to eq 'ed25519'
-      end
-
-      it 'should not update when ml-dsa-87 without ml-dsa support' do
-        allow(Keygen).to receive(:ml_dsa?).and_return(false)
-
-        endpoint = create(:webhook_endpoint, account:)
-
-        expect(endpoint.update(signature_algorithm: 'ml-dsa-87')).to be false
         expect(endpoint.errors[:signature_algorithm]).to include 'unsupported signature algorithm'
         expect(endpoint.reload.signature_algorithm).to eq 'ed25519'
       end
