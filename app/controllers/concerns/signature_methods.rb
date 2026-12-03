@@ -17,7 +17,7 @@ module SignatureMethods
     }xi.freeze
 
   # NOTE(ezekg) Algorithms introduced for cnsa 2.0 use a sha-512 digest, since sha-256
-  #             isn't approved. Legacy algorithms retain sha-256 for backwards compat.
+  #             isn't approved. Our other algorithms retain sha-256 for backwards compat.
   def generate_digest_header(body:, algorithm: nil)
     if algorithm.to_s.downcase.in?(CNSA_SIGNATURE_ALGORITHMS)
       sha512 = OpenSSL::Digest::SHA512.new
@@ -56,8 +56,8 @@ module SignatureMethods
       data: signing_data,
     )
 
-    # NOTE(ezekg) Legacy algorithms retain their existing behavior for backwards compat, but
-    #             we never want to send an empty signature for our newer algorithms.
+    # NOTE(ezekg) Our other algorithms retain their existing behavior for backwards compat, but
+    #             we never want to send an empty signature for our cnsa 2.0 algorithms.
     return nil if
       signature.blank? && algorithm.to_s.downcase.in?(CNSA_SIGNATURE_ALGORITHMS)
 

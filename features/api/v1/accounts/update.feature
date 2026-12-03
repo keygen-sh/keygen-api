@@ -233,7 +233,7 @@ Feature: Update account
         "data": {
           "type": "accounts",
           "attributes": {
-            "name": "Legacy Account"
+            "name": "Existing Account"
           }
         }
       }
@@ -242,7 +242,7 @@ Feature: Update account
     And the response body should be an "account" with the following attributes:
       """
       {
-        "name": "Legacy Account",
+        "name": "Existing Account",
         "signatureAlgorithm": "ed25519"
       }
       """

@@ -115,7 +115,7 @@ describe Account, type: :model do
       it 'should not default for existing accounts' do
         account = create(:account)
 
-        expect { account.update!(name: 'Legacy') }.to_not change { account.reload.signature_algorithm }
+        expect { account.update!(name: 'Existing') }.to_not change { account.reload.signature_algorithm }
         expect(account.signature_algorithm).to be_nil
       end
 
