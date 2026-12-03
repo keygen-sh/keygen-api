@@ -44,6 +44,12 @@ module RequestLogger
     Keygen-Version
   ]
 
+  # NOTE(ezekg) Post-quantum signatures are large, e.g. ml-dsa-87 is ~6kb encoded vs
+  #             88 bytes for ed25519, and we store the signature header twice. We
+  #             middle-truncate all signatures since a logged signature is only
+  #             for identification, not for verification.
+  REQUEST_LOG_TRUNCATED_SIGNATURE_SIZE = 16 # kept at each end
+
   included do
     prepend_around_action :log_request!
 
@@ -186,7 +192,12 @@ module RequestLogger
 
     def request_log_response_headers
       headers = REQUEST_LOG_RESPONSE_HEADERS.reduce({}) do |hash, header|
-        value = response.headers[header]
+        value = case header
+                when 'Keygen-Signature'
+                  request_log_signature
+                else
+                  response.headers[header]
+                end
 
         hash.merge(header => value)
       end
@@ -224,7 +235,17 @@ module RequestLogger
     end
 
     def request_log_signature
-      response.headers['Keygen-Signature']
+      header = response.headers['Keygen-Signature']
+      return header unless
+        header.is_a?(String)
+
+      # only the signature param is truncated so that the keyid, algorithm, and headers params are kept
+      header.gsub(/(?<=signature=")[^"]+(?=")/) do |sig|
+        next sig if
+          sig.size <= REQUEST_LOG_TRUNCATED_SIGNATURE_SIZE * 2 # nothing to truncate
+
+        "#{sig.first(REQUEST_LOG_TRUNCATED_SIGNATURE_SIZE)}...#{sig.last(REQUEST_LOG_TRUNCATED_SIGNATURE_SIZE)}"
+      end
     end
   end
 end
