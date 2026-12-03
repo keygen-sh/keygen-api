@@ -1327,9 +1327,7 @@ describe LicenseCheckoutService do
   end
 
   context 'when the account signature algorithm is nil' do
-    # NOTE(ezekg) accounts are stamped with a signature algorithm on create, so we
-    #             nil it afterwards to simulate a legacy account
-    let(:account) { create(:account).tap { |account| account.update!(signature_algorithm: nil) } }
+    let(:account) { create(:account) }
     let(:license) { create(:license, account: account) }
 
     context 'when the license file is not encrypted' do
@@ -1478,48 +1476,16 @@ describe LicenseCheckoutService do
       context 'when the account signature algorithm is ecdsa-p384' do
         let(:account) { create(:account, signature_algorithm: 'ecdsa-p384') }
 
-        it 'should fall back to the legacy algorithm' do
-          license_file = LicenseCheckoutService.call(
-            account: account,
-            license: license,
-          )
-
-          cert    = license_file.certificate
-          payload = cert.delete_prefix("-----BEGIN LICENSE FILE-----\n")
-                        .delete_suffix("-----END LICENSE FILE-----\n")
-
-          dec  = Base64.decode64(payload)
-          json = JSON.parse(dec)
-
-          expect(json).to include(
-            'alg' => 'base64+ed25519'
-          )
-        end
-
-        it 'should sign the encoded payload' do
-          license_file = LicenseCheckoutService.call(
-            account: account,
-            license: license,
-          )
-
-          cert    = license_file.certificate
-          payload = cert.delete_prefix("-----BEGIN LICENSE FILE-----\n")
-                        .delete_suffix("-----END LICENSE FILE-----\n")
-
-          dec  = Base64.decode64(payload)
-          json = JSON.parse(dec)
-
-          enc       = json.fetch('enc')
-          sig       = json.fetch('sig')
-          sig_bytes = Base64.strict_decode64(sig)
-
-          verify_key = Ed25519::VerifyKey.new([account.ed25519_public_key].pack('H*'))
-          verify     = -> {
-            verify_key.verify(sig_bytes, "license/#{enc}")
+        # there are intentionally no fallbacks: we sign with the account's algorithm or we fail
+        it 'should raise an error' do
+          checkout = -> {
+            LicenseCheckoutService.call(
+              account: account,
+              license: license,
+            )
           }
 
-          expect { verify.call }.to_not raise_error
-          expect(verify.call).to be true
+          expect { checkout.call }.to raise_error LicenseCheckoutService::InvalidAlgorithmError
         end
       end
     end
@@ -1574,48 +1540,16 @@ describe LicenseCheckoutService do
       context 'when the account signature algorithm is ml-dsa-87', :only_ml_dsa do
         let(:account) { create(:account, signature_algorithm: 'ml-dsa-87') }
 
-        it 'should fall back to ecdsa-p384' do
-          license_file = LicenseCheckoutService.call(
-            account: account,
-            license: license,
-          )
-
-          cert    = license_file.certificate
-          payload = cert.delete_prefix("-----BEGIN LICENSE FILE-----\n")
-                        .delete_suffix("-----END LICENSE FILE-----\n")
-
-          dec  = Base64.decode64(payload)
-          json = JSON.parse(dec)
-
-          expect(json).to include(
-            'alg' => 'base64+ecdsa-p384'
-          )
-        end
-
-        it 'should sign the encoded payload' do
-          license_file = LicenseCheckoutService.call(
-            account: account,
-            license: license,
-          )
-
-          cert    = license_file.certificate
-          payload = cert.delete_prefix("-----BEGIN LICENSE FILE-----\n")
-                        .delete_suffix("-----END LICENSE FILE-----\n")
-
-          dec  = Base64.decode64(payload)
-          json = JSON.parse(dec)
-
-          enc       = json.fetch('enc')
-          sig       = json.fetch('sig')
-          sig_bytes = Base64.strict_decode64(sig)
-
-          ec     = OpenSSL::PKey::EC.new(account.ecdsa_p384_public_key)
-          verify = -> {
-            ec.verify(OpenSSL::Digest::SHA384.new, sig_bytes, "license/#{enc}")
+        # there are intentionally no fallbacks: we sign with the account's algorithm or we fail
+        it 'should raise an error' do
+          checkout = -> {
+            LicenseCheckoutService.call(
+              account: account,
+              license: license,
+            )
           }
 
-          expect { verify.call }.to_not raise_error
-          expect(verify.call).to be true
+          expect { checkout.call }.to raise_error LicenseCheckoutService::InvalidAlgorithmError
         end
       end
     end
