@@ -136,9 +136,7 @@ class Account < ApplicationRecord
       in: RequestMigrations.supported_versions,
     }
 
-  # NOTE(ezekg) cached accounts may predate the column during a deploy
   validates :signature_algorithm,
-    if: -> { has_attribute?(:signature_algorithm) },
     allow_nil: true,
     inclusion: {
       message: 'unsupported signature algorithm',
@@ -228,10 +226,6 @@ class Account < ApplicationRecord
   #             algorithm, we either sign with that algorithm or we fail. clients expect
   #             a certain algorithm, and substituting another breaks verification.
   def default_signature_algorithm
-    # NOTE(ezekg) cached accounts may predate the column during a deploy
-    return DEFAULT_SIGNATURE_ALGORITHM unless
-      has_attribute?(:signature_algorithm)
-
     signature_algorithm.presence || DEFAULT_SIGNATURE_ALGORITHM
   end
 

@@ -148,15 +148,5 @@ describe Account, type: :model do
 
       expect(account.default_signature_algorithm).to eq 'ecdsa-p256'
     end
-
-    it 'should default to ed25519 when attribute is missing' do
-      account = create(:account, signature_algorithm: 'ecdsa-p384')
-
-      # e.g. a cached account that predates the column during a deploy
-      allow(account).to receive(:has_attribute?).and_call_original
-      allow(account).to receive(:has_attribute?).with(:signature_algorithm).and_return(false)
-
-      expect(account.default_signature_algorithm).to eq 'ed25519'
-    end
   end
 end
