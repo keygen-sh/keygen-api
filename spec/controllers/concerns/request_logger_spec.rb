@@ -215,4 +215,93 @@ describe RequestLogger, type: :concern, only: :ee do
       expect(controller.send(:request_log_response_body)).to be_nil
     end
   end
+
+  describe '#request_log_signature' do
+    # encoded signature sizes for each of our signing algorithms
+    {
+      'ed25519'        => 88,
+      'ecdsa-p256'     => 96,
+      'ecdsa-p384'     => 140,
+      'rsa-sha256'     => 344,
+      'rsa-pss-sha256' => 344,
+      'ml-dsa-87'      => 6172,
+    }.each do |algorithm, size|
+      it "middle-truncates #{algorithm} signatures" do
+        keyid  = SecureRandom.uuid
+        sig    = SecureRandom.alphanumeric(size)
+        header = %(keyid="#{keyid}", algorithm="#{algorithm}", signature="#{sig}", headers="(request-target) host date digest")
+
+        allow(response).to receive(:headers).and_return('Keygen-Signature' => header)
+
+        expect(controller.send(:request_log_signature)).to eq(
+          %(keyid="#{keyid}", algorithm="#{algorithm}", signature="#{sig.first(16)}...#{sig.last(16)}", headers="(request-target) host date digest"),
+        )
+      end
+    end
+
+    it 'does not truncate signatures that are already short' do
+      header = %(keyid="#{SecureRandom.uuid}", algorithm="ed25519", signature="#{'a' * 32}", headers="(request-target) host date digest")
+
+      allow(response).to receive(:headers).and_return('Keygen-Signature' => header)
+
+      expect(controller.send(:request_log_signature)).to eq header
+    end
+
+    it 'does not truncate empty signatures' do
+      header = %(keyid="#{SecureRandom.uuid}", algorithm="ed25519", signature="", headers="(request-target) host date digest")
+
+      allow(response).to receive(:headers).and_return('Keygen-Signature' => header)
+
+      expect(controller.send(:request_log_signature)).to eq header
+    end
+
+    it 'returns nil when the response is not signed' do
+      allow(response).to receive(:headers).and_return({})
+
+      expect(controller.send(:request_log_signature)).to be_nil
+    end
+  end
+
+  describe '#request_log_response_headers' do
+    it 'middle-truncates ml-dsa-87 signatures' do
+      sig    = Base64.strict_encode64(Random.bytes(4627))
+      header = %(keyid="#{SecureRandom.uuid}", algorithm="ml-dsa-87", signature="#{sig}", headers="(request-target) host date digest")
+
+      allow(response).to receive(:headers).and_return(
+        'Keygen-Signature' => header,
+        'Keygen-Digest' => 'sha-512=abc',
+        'Content-Type' => 'application/vnd.api+json',
+        'X-Request-Id' => SecureRandom.uuid,
+      )
+
+      headers = controller.send(:request_log_response_headers)
+
+      expect(headers).to eq(
+        'Keygen-Signature' => controller.send(:request_log_signature),
+        'Keygen-Digest' => 'sha-512=abc',
+        'Content-Type' => 'application/vnd.api+json',
+      )
+
+      expect(headers['Keygen-Signature']).to include %(signature="#{sig.first(16)}...#{sig.last(16)}")
+      expect(headers['Keygen-Signature'].size).to be < 256
+    end
+
+    it 'middle-truncates ed25519 signatures' do
+      sig    = Base64.strict_encode64(Random.bytes(64))
+      header = %(keyid="#{SecureRandom.uuid}", algorithm="ed25519", signature="#{sig}", headers="(request-target) host date digest")
+
+      allow(response).to receive(:headers).and_return('Keygen-Signature' => header)
+
+      headers = controller.send(:request_log_response_headers)
+
+      expect(headers.keys).to eq %w[Keygen-Signature]
+      expect(headers['Keygen-Signature']).to include %(signature="#{sig.first(16)}...#{sig.last(16)}")
+    end
+
+    it 'omits the signature when the response is not signed' do
+      allow(response).to receive(:headers).and_return('Content-Type' => 'application/vnd.api+json')
+
+      expect(controller.send(:request_log_response_headers)).to eq 'Content-Type' => 'application/vnd.api+json'
+    end
+  end
 end
