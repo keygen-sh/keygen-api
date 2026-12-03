@@ -676,7 +676,7 @@ describe BroadcastEventService do
     end
   end
 
-  context 'when signature algorithm is ml-dsa-87', :only_ml_dsa do
+  context 'when signature algorithm is ml-dsa-87' do
     let(:endpoint) { create(:webhook_endpoint, url: "https://keygen.example/hooks?token=#{SecureRandom.hex}", signature_algorithm: 'ml-dsa-87', account: account) }
 
     it 'should have a valid legacy signature header' do

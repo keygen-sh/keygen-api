@@ -67,10 +67,6 @@ Before do |scenario|
   return skip_this_scenario if
     !Keygen.database.clickhouse_enabled? && scenario.tags.any? { it.name == '@clickhouse' }
 
-  # skip ml-dsa-specific scenarios if unsupported i.e. openssl < 3.5
-  return skip_this_scenario if
-    !Keygen.ml_dsa? && scenario.tags.any? { it.name == '@ml-dsa' }
-
   # And of course, skip if we need to skip.
   return skip_this_scenario if
     scenario.tags.any? { it.name == '@skip' }

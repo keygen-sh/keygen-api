@@ -387,7 +387,6 @@ Feature: Show account
     And the response should contain a valid "ecdsa-p384" signature header for "test1"
     Then the response status should be "200"
 
-  @ml-dsa
   Scenario: Admin retrieves their account, accepting an ml-dsa-87 signature algorithm
     Given I am an admin of account "test1"
     And I use an authentication token
@@ -427,7 +426,6 @@ Feature: Show account
     Then the response status should be "200"
     And the response body should be an "account" with the signatureAlgorithm "ecdsa-p384"
 
-  @ml-dsa
   Scenario: Admin retrieves their account, accepting no signature algorithm (ml-dsa-87 account)
     Given the account "test1" has the following attributes:
       """

@@ -80,7 +80,7 @@ describe Account, type: :model do
         end
       end
 
-      it 'should be valid when ml-dsa-87', :only_ml_dsa do
+      it 'should be valid when ml-dsa-87' do
         account = build(:account, signature_algorithm: 'ml-dsa-87')
         account.valid?
 
@@ -100,15 +100,6 @@ describe Account, type: :model do
         expect(account).to_not be_valid
         expect(account.errors[:signature_algorithm]).to include 'unsupported signature algorithm'
       end
-
-      it 'should not be valid when ml-dsa-87 without ml-dsa support' do
-        allow(Keygen).to receive(:ml_dsa?).and_return(false)
-
-        account = build(:account, signature_algorithm: 'ml-dsa-87')
-
-        expect(account).to_not be_valid
-        expect(account.errors[:signature_algorithm]).to include 'unsupported signature algorithm (ml-dsa requires openssl >= 3.5)'
-      end
     end
 
     context 'on update' do
@@ -127,7 +118,7 @@ describe Account, type: :model do
         )
       end
 
-      it 'should update when ml-dsa-87', :only_ml_dsa do
+      it 'should update when ml-dsa-87' do
         account = create(:account)
 
         expect { account.update!(signature_algorithm: 'ml-dsa-87') }.to(
@@ -141,26 +132,6 @@ describe Account, type: :model do
         expect(account.update(signature_algorithm: 'ecdsa-p521')).to be false
         expect(account.errors[:signature_algorithm]).to include 'unsupported signature algorithm'
         expect(account.reload.signature_algorithm).to be_nil
-      end
-
-      it 'should not update when ml-dsa-87 without ml-dsa support' do
-        allow(Keygen).to receive(:ml_dsa?).and_return(false)
-
-        account = create(:account)
-
-        expect(account.update(signature_algorithm: 'ml-dsa-87')).to be false
-        expect(account.errors[:signature_algorithm]).to include 'unsupported signature algorithm (ml-dsa requires openssl >= 3.5)'
-        expect(account.reload.signature_algorithm).to be_nil
-      end
-
-      it 'should remain valid when ml-dsa-87 is unchanged without ml-dsa support' do
-        account = create(:account)
-        account.update_column(:signature_algorithm, 'ml-dsa-87')
-
-        allow(Keygen).to receive(:ml_dsa?).and_return(false)
-
-        expect(account.update(name: 'Unsupported')).to be true
-        expect(account.reload.signature_algorithm).to eq 'ml-dsa-87'
       end
     end
   end
@@ -179,17 +150,7 @@ describe Account, type: :model do
     end
 
     # there are intentionally no fallbacks: we sign with the chosen algorithm or we fail
-    it 'should not fall back when ml-dsa is no longer supported' do
-      account = create(:account)
-      account.update_column(:signature_algorithm, 'ml-dsa-87')
-
-      allow(Keygen).to receive(:ml_dsa?).and_return(false)
-
-      expect(account.default_signature_algorithm).to eq 'ml-dsa-87'
-      expect(account.supports_signature_algorithm?(account.default_signature_algorithm)).to be false
-    end
-
-    it 'should not fall back when ml-dsa key is missing', :only_ml_dsa do
+    it 'should not fall back when ml-dsa key is missing' do
       account = create(:account, signature_algorithm: 'ml-dsa-87')
 
       allow(account).to receive(:ml_dsa_private_key).and_return(nil)
@@ -227,19 +188,13 @@ describe Account, type: :model do
       end
     end
 
-    it 'should support ml-dsa-87', :only_ml_dsa do
+    it 'should support ml-dsa-87' do
       expect(account.supports_signature_algorithm?('ml-dsa-87')).to be true
     end
 
     it 'should support symbols and mixed case' do
       expect(account.supports_signature_algorithm?(:ed25519)).to be true
       expect(account.supports_signature_algorithm?('ECDSA-P384')).to be true
-    end
-
-    it 'should not support ml-dsa-87 without ml-dsa support' do
-      allow(Keygen).to receive(:ml_dsa?).and_return(false)
-
-      expect(account.supports_signature_algorithm?('ml-dsa-87')).to be false
     end
 
     it 'should not support ml-dsa-87 when key is missing' do

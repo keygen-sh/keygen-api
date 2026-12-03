@@ -180,7 +180,7 @@ describe MachineCheckoutService do
     aes-256-gcm+ml-dsa-87
     base64+ml-dsa-87
   ].each do |algorithm|
-    context "when the algorithm is #{algorithm}", :only_ml_dsa do
+    context "when the algorithm is #{algorithm}" do
       let(:license) { create(:license, account:) }
 
       it 'should have a correct algorithm' do
@@ -734,7 +734,7 @@ describe MachineCheckoutService do
   %w[
     ML_DSA_87_SIGN
   ].each do |scheme|
-    context "when the signing scheme is #{scheme}", :only_ml_dsa do
+    context "when the signing scheme is #{scheme}" do
       let(:policy) { create(:policy, scheme.downcase.to_sym, account: account) }
       let(:license) { create(:license, policy: policy, account: account) }
 
@@ -1131,7 +1131,7 @@ describe MachineCheckoutService do
     end
   end
 
-  context 'when the account signature algorithm is ml-dsa-87', :only_ml_dsa do
+  context 'when the account signature algorithm is ml-dsa-87' do
     let(:account) { create(:account, signature_algorithm: 'ml-dsa-87') }
 
     context 'when the signing scheme is nil' do
@@ -1496,7 +1496,7 @@ describe MachineCheckoutService do
       before do
         machine # must be created before support is removed
 
-        allow(Keygen).to receive(:ml_dsa?).and_return(false)
+        allow(account).to receive(:ml_dsa_private_key).and_return(nil)
       end
 
       it 'should raise an error when algorithm is base64+ml-dsa-87' do
@@ -1523,7 +1523,7 @@ describe MachineCheckoutService do
         expect { checkout.call }.to raise_error MachineCheckoutService::InvalidAlgorithmError
       end
 
-      context 'when the signing scheme is ML_DSA_87_SIGN', :only_ml_dsa do
+      context 'when the signing scheme is ML_DSA_87_SIGN' do
         let(:policy) { create(:policy, :ml_dsa_87_sign, account: account) }
         let(:license) { create(:license, policy: policy, account: account) }
 
@@ -1539,7 +1539,7 @@ describe MachineCheckoutService do
         end
       end
 
-      context 'when the account signature algorithm is ml-dsa-87', :only_ml_dsa do
+      context 'when the account signature algorithm is ml-dsa-87' do
         let(:account) { create(:account, signature_algorithm: 'ml-dsa-87') }
 
         # there are intentionally no fallbacks: we sign with the account's algorithm or we fail

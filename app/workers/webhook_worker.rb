@@ -94,7 +94,7 @@ class WebhookWorker < BaseWorker
     )
 
     # NOTE(ezekg) never deliver an unsigned webhook for our newer algorithms, e.g. when
-    #             the worker's runtime doesn't support ml-dsa. fail so that we retry.
+    #             the account's keypair is missing. fail so that we retry.
     raise "failed to sign webhook event using #{algorithm}" if
       sig.nil? && algorithm.to_s.in?(SignatureMethods::CNSA_SIGNATURE_ALGORITHMS)
 

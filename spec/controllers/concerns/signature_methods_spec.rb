@@ -61,7 +61,7 @@ describe SignatureMethods do
       expect(ok).to be true
     end
 
-    it 'should sign using ml-dsa-87', :only_ml_dsa do
+    it 'should sign using ml-dsa-87' do
       digest = signer.generate_digest_header(body: 'test', algorithm: 'ml-dsa-87')
       header = signer.generate_signature_header(algorithm: 'ml-dsa-87', digest:, **params)
 
