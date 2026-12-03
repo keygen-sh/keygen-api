@@ -143,7 +143,7 @@ class AccountSerializer < BaseSerializer
       }
     }
 
-    # NOTE(ezekg) Newer keys may not exist for an account yet, e.g. cached accounts
+    # NOTE(ezekg) newer keys may not exist for an account yet, e.g. cached accounts
     #             during a deploy, or ml-dsa on runtimes without openssl >= 3.5.
     meta[:keys][:ecdsaP384] = Base64.strict_encode64(@object.ecdsa_p384_public_key) if
       @object.has_attribute?(:ecdsa_p384_public_key) && @object.ecdsa_p384_public_key.present?

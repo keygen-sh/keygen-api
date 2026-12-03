@@ -101,7 +101,7 @@ module SignatureHeaders
     Keygen.logger.exception(e)
   end
 
-  # NOTE(ezekg) Accounts without a signature algorithm use the default, i.e. ed25519.
+  # NOTE(ezekg) accounts without a signature algorithm use the default, i.e. ed25519.
   def default_accept_signature
     algorithm = current_account&.default_signature_algorithm
     return DEFAULT_ACCEPT_SIGNATURE if

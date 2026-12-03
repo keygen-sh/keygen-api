@@ -16,8 +16,8 @@ module SignatureMethods
       \z
     }xi.freeze
 
-  # NOTE(ezekg) Algorithms introduced for cnsa 2.0 use a sha-512 digest, since sha-256
-  #             isn't approved. Our other algorithms retain sha-256 for backwards compat.
+  # NOTE(ezekg) algorithms introduced for cnsa 2.0 use a sha-512 digest, since sha-256
+  #             isn't approved. our other algorithms retain sha-256 for backwards compat.
   def generate_digest_header(body:, algorithm: nil)
     if algorithm.to_s.downcase.in?(CNSA_SIGNATURE_ALGORITHMS)
       sha512 = OpenSSL::Digest::SHA512.new
@@ -56,7 +56,7 @@ module SignatureMethods
       data: signing_data,
     )
 
-    # NOTE(ezekg) Our other algorithms retain their existing behavior for backwards compat, but
+    # NOTE(ezekg) our other algorithms retain their existing behavior for backwards compat, but
     #             we never want to send an empty signature for our cnsa 2.0 algorithms.
     return nil if
       signature.blank? && algorithm.to_s.downcase.in?(CNSA_SIGNATURE_ALGORITHMS)
@@ -151,7 +151,7 @@ module SignatureMethods
     Base64.strict_encode64(sig)
   end
 
-  # NOTE(ezekg) Pure ml-dsa (fips 204) i.e. no prehash and an empty context string.
+  # NOTE(ezekg) pure ml-dsa (fips 204) i.e. no prehash and an empty context string.
   def sign_with_ml_dsa_87(key:, data:)
     priv = OpenSSL::PKey.read(key)
     sig  = priv.sign(nil, data)
