@@ -223,7 +223,7 @@ Feature: Update account
     And sidekiq should have 0 "event-log" jobs
     And sidekiq should have 0 "request-log" jobs
 
-  Scenario: Admin updates the name for their account (legacy signature algorithm)
+  Scenario: Admin updates the name for their account (default signature algorithm)
     Given I am an admin of account "test1"
     And the account "test1" has 1 "webhook-endpoint"
     And I use an authentication token
@@ -248,7 +248,7 @@ Feature: Update account
       """
     And the account "test1" should have the following attributes:
       """
-      { "signatureAlgorithm": "ed25519" }
+      { "signatureAlgorithm": null }
       """
     And sidekiq should have 1 "webhook" job
     And sidekiq should have 1 "event-log" job
@@ -340,7 +340,7 @@ Feature: Update account
       """
     And the account "test1" should have the following attributes:
       """
-      { "signatureAlgorithm": "ed25519" }
+      { "signatureAlgorithm": null }
       """
     And sidekiq should have 0 "webhook" jobs
     And sidekiq should have 0 "event-log" jobs

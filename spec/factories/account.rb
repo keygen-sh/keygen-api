@@ -7,10 +7,6 @@ FactoryBot.define do
     slug { "#{Faker::Internet.domain_name.parameterize}-#{SecureRandom.hex(4)}" }
     name { Faker::Company.name }
 
-    # NOTE(ezekg) accounts default to the legacy signature algorithm in tests: use
-    #             the :cnsa trait, or a nil algorithm, for the new account default
-    signature_algorithm { 'ed25519' }
-
     billing { nil }
     plan
 
@@ -25,10 +21,6 @@ FactoryBot.define do
 
     trait :ent do
       plan { build(:plan, :ent) }
-    end
-
-    trait :cnsa do
-      signature_algorithm { nil }
     end
 
     trait :unprotected do

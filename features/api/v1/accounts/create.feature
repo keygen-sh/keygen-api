@@ -246,7 +246,6 @@ Feature: Create account
       { "apiVersion": "1.5" }
       """
 
-  @ml-dsa
   Scenario: Anonymous creates an account (default signature algorithm)
     When I send a POST request to "/accounts" with the following:
       """
@@ -276,11 +275,11 @@ Feature: Create account
     Then the response status should be "201"
     And the response body should be an "account" with the following attributes:
       """
-      { "signatureAlgorithm": "ml-dsa-87" }
+      { "signatureAlgorithm": "ed25519" }
       """
     And the account "post-quantum" should have the following attributes:
       """
-      { "signatureAlgorithm": "ml-dsa-87" }
+      { "signatureAlgorithm": null }
       """
 
   Scenario: Anonymous creates an account with a referral ID

@@ -117,10 +117,6 @@ class Account < ApplicationRecord
   before_update :generate_ml_dsa_keys!,
     if: -> { will_save_change_to_signature_algorithm? && signature_algorithm == 'ml-dsa-87' && ml_dsa_private_key.nil? && Keygen.ml_dsa? }
 
-  # NOTE(ezekg) Only new accounts default to a cnsa 2.0 algorithm. Existing accounts have
-  #             a nil signature algorithm, which retains the legacy defaults.
-  before_create -> { self.signature_algorithm ||= Keygen.ml_dsa? ? 'ml-dsa-87' : 'ecdsa-p384' }
-
   after_commit :clear_cache!,
     on: %i[update destroy]
 
@@ -240,23 +236,16 @@ class Account < ApplicationRecord
 
   # the account's default signature algorithm when one isn't explicitly requested, e.g.
   # for response signatures, license and machine files, and new webhook endpoints
+  #
+  # NOTE(ezekg) There are intentionally no fallbacks here: when an account has chosen an
+  #             algorithm, we either sign with that algorithm or we fail. Clients expect
+  #             a certain algorithm, and substituting another breaks verification.
   def default_signature_algorithm
     # NOTE(ezekg) cached accounts may predate the column during a deploy
     return LEGACY_SIGNATURE_ALGORITHM unless
       has_attribute?(:signature_algorithm)
 
-    return LEGACY_SIGNATURE_ALGORITHM unless
-      signature_algorithm.present?
-
-    return signature_algorithm if
-      supports_signature_algorithm?(signature_algorithm)
-
-    # NOTE(ezekg) never downgrade from ml-dsa to a non-cnsa algorithm unless we have to,
-    #             e.g. the runtime lost ml-dsa support after the account opted in
-    return 'ecdsa-p384' if
-      signature_algorithm == 'ml-dsa-87' && supports_signature_algorithm?('ecdsa-p384')
-
-    LEGACY_SIGNATURE_ALGORITHM
+    signature_algorithm.presence || LEGACY_SIGNATURE_ALGORITHM
   end
 
   # whether or not the account is able to sign using the given algorithm, i.e. newer

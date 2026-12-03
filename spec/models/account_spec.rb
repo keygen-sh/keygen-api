@@ -57,20 +57,11 @@ describe Account, type: :model do
 
   describe '#signature_algorithm' do
     context 'on create' do
-      it 'should default to ml-dsa-87 for new accounts', :only_ml_dsa do
-        account = create(:account, :cnsa)
+      it 'should not default for new accounts' do
+        account = create(:account)
 
-        expect(account.signature_algorithm).to eq 'ml-dsa-87'
-        expect(account.reload.signature_algorithm).to eq 'ml-dsa-87'
-      end
-
-      it 'should default to ecdsa-p384 for new accounts without ml-dsa support' do
-        allow(Keygen).to receive(:ml_dsa?).and_return(false)
-
-        account = create(:account, :cnsa)
-
-        expect(account.signature_algorithm).to eq 'ecdsa-p384'
-        expect(account.reload.signature_algorithm).to eq 'ecdsa-p384'
+        expect(account.signature_algorithm).to be_nil
+        expect(account.reload.signature_algorithm).to be_nil
       end
 
       it 'should not default when provided' do
@@ -78,13 +69,6 @@ describe Account, type: :model do
 
         expect(account.signature_algorithm).to eq 'ecdsa-p256'
         expect(account.reload.signature_algorithm).to eq 'ecdsa-p256'
-      end
-
-      it 'should not default when legacy' do
-        account = create(:account)
-
-        expect(account.signature_algorithm).to eq 'ed25519'
-        expect(account.reload.signature_algorithm).to eq 'ed25519'
       end
 
       %w[ed25519 rsa-pss-sha256 rsa-sha256 ecdsa-p256 ecdsa-p384].each do |algorithm|
@@ -128,9 +112,8 @@ describe Account, type: :model do
     end
 
     context 'on update' do
-      it 'should not default for legacy accounts' do
+      it 'should not default for existing accounts' do
         account = create(:account)
-        account.update_column(:signature_algorithm, nil) # i.e. an account created before the column existed
 
         expect { account.update!(name: 'Legacy') }.to_not change { account.reload.signature_algorithm }
         expect(account.signature_algorithm).to be_nil
@@ -140,7 +123,7 @@ describe Account, type: :model do
         account = create(:account)
 
         expect { account.update!(signature_algorithm: 'ecdsa-p384') }.to(
-          change { account.reload.signature_algorithm }.from('ed25519').to('ecdsa-p384'),
+          change { account.reload.signature_algorithm }.from(nil).to('ecdsa-p384'),
         )
       end
 
@@ -148,7 +131,7 @@ describe Account, type: :model do
         account = create(:account)
 
         expect { account.update!(signature_algorithm: 'ml-dsa-87') }.to(
-          change { account.reload.signature_algorithm }.from('ed25519').to('ml-dsa-87'),
+          change { account.reload.signature_algorithm }.from(nil).to('ml-dsa-87'),
         )
       end
 
@@ -157,7 +140,7 @@ describe Account, type: :model do
 
         expect(account.update(signature_algorithm: 'ecdsa-p521')).to be false
         expect(account.errors[:signature_algorithm]).to include 'unsupported signature algorithm'
-        expect(account.reload.signature_algorithm).to eq 'ed25519'
+        expect(account.reload.signature_algorithm).to be_nil
       end
 
       it 'should not update when ml-dsa-87 without ml-dsa support' do
@@ -167,7 +150,7 @@ describe Account, type: :model do
 
         expect(account.update(signature_algorithm: 'ml-dsa-87')).to be false
         expect(account.errors[:signature_algorithm]).to include 'unsupported signature algorithm (ml-dsa requires openssl >= 3.5)'
-        expect(account.reload.signature_algorithm).to eq 'ed25519'
+        expect(account.reload.signature_algorithm).to be_nil
       end
 
       it 'should remain valid when ml-dsa-87 is unchanged without ml-dsa support' do
@@ -183,32 +166,10 @@ describe Account, type: :model do
   end
 
   describe '#default_signature_algorithm' do
-    it 'should default to ed25519 for factory accounts' do
+    it 'should default to ed25519 for new accounts' do
       account = create(:account)
 
       expect(account.default_signature_algorithm).to eq 'ed25519'
-    end
-
-    it 'should default to ed25519 for legacy accounts' do
-      account = create(:account)
-      account.update_column(:signature_algorithm, nil)
-
-      expect(account.signature_algorithm).to be_nil
-      expect(account.default_signature_algorithm).to eq 'ed25519'
-    end
-
-    it 'should default to ml-dsa-87 for new accounts', :only_ml_dsa do
-      account = create(:account, :cnsa)
-
-      expect(account.default_signature_algorithm).to eq 'ml-dsa-87'
-    end
-
-    it 'should default to ecdsa-p384 for new accounts without ml-dsa support' do
-      allow(Keygen).to receive(:ml_dsa?).and_return(false)
-
-      account = create(:account, :cnsa)
-
-      expect(account.default_signature_algorithm).to eq 'ecdsa-p384'
     end
 
     it 'should use the signature algorithm when provided' do
@@ -217,45 +178,36 @@ describe Account, type: :model do
       expect(account.default_signature_algorithm).to eq 'ecdsa-p256'
     end
 
-    it 'should fall back to ecdsa-p384 when ml-dsa is no longer supported' do
+    # there are intentionally no fallbacks: we sign with the chosen algorithm or we fail
+    it 'should not fall back when ml-dsa is no longer supported' do
       account = create(:account)
       account.update_column(:signature_algorithm, 'ml-dsa-87')
 
       allow(Keygen).to receive(:ml_dsa?).and_return(false)
 
-      expect(account.signature_algorithm).to eq 'ml-dsa-87'
-      expect(account.default_signature_algorithm).to eq 'ecdsa-p384'
+      expect(account.default_signature_algorithm).to eq 'ml-dsa-87'
+      expect(account.supports_signature_algorithm?(account.default_signature_algorithm)).to be false
     end
 
-    it 'should fall back to ecdsa-p384 when ml-dsa key is missing', :only_ml_dsa do
+    it 'should not fall back when ml-dsa key is missing', :only_ml_dsa do
       account = create(:account, signature_algorithm: 'ml-dsa-87')
 
       allow(account).to receive(:ml_dsa_private_key).and_return(nil)
 
-      expect(account.signature_algorithm).to eq 'ml-dsa-87'
-      expect(account.default_signature_algorithm).to eq 'ecdsa-p384'
+      expect(account.default_signature_algorithm).to eq 'ml-dsa-87'
+      expect(account.supports_signature_algorithm?(account.default_signature_algorithm)).to be false
     end
 
-    it 'should fall back to ed25519 when ml-dsa and ecdsa-p384 are not supported' do
-      account = create(:account)
-      account.update_column(:signature_algorithm, 'ml-dsa-87')
-
-      allow(Keygen).to receive(:ml_dsa?).and_return(false)
-      allow(account).to receive(:ecdsa_p384_private_key).and_return(nil)
-
-      expect(account.default_signature_algorithm).to eq 'ed25519'
-    end
-
-    it 'should fall back to ed25519 when ecdsa-p384 key is missing' do
+    it 'should not fall back when ecdsa-p384 key is missing' do
       account = create(:account, signature_algorithm: 'ecdsa-p384')
 
       allow(account).to receive(:ecdsa_p384_private_key).and_return(nil)
 
-      expect(account.signature_algorithm).to eq 'ecdsa-p384'
-      expect(account.default_signature_algorithm).to eq 'ed25519'
+      expect(account.default_signature_algorithm).to eq 'ecdsa-p384'
+      expect(account.supports_signature_algorithm?(account.default_signature_algorithm)).to be false
     end
 
-    it 'should fall back to ed25519 when attribute is missing' do
+    it 'should default to ed25519 when attribute is missing' do
       account = create(:account, signature_algorithm: 'ecdsa-p384')
 
       # e.g. a cached account that predates the column during a deploy
