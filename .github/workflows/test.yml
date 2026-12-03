@@ -30,6 +30,9 @@ env:
   DATABASE_URL: postgres://postgres:postgres@postgres:5432
   REPLICA_DATABASE_URL: postgres://postgres:postgres@postgres:5432
   REDIS_URL: redis://redis:6379
+  # NOTE(ezekg) services are reached by hostname rather than localhost since we run
+  #             inside of a container, which database cleaner's safeguard rejects
+  DATABASE_CLEANER_ALLOW_REMOTE_DATABASE_URL: true
   RAILS_LOG_LEVEL: ${{vars.RAILS_LOG_LEVEL}}
   RAILS_ENV: test
   DEBUG: ${{vars.DEBUG}}
