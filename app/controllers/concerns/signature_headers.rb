@@ -48,7 +48,7 @@ module SignatureHeaders
       data.present?
 
     raise Keygen::Error::BadRequestError, 'invalid accept-signature header (unsupported algorithm)' unless
-      supports_signature_algorithm?(data[:algorithm]) && current_account.supports_signature_algorithm?(data[:algorithm])
+      supports_signature_algorithm?(data[:algorithm])
 
     raise Keygen::Error::BadRequestError, 'invalid accept-signature header (keyid not found)' if
       data[:keyid].present? && data[:keyid] != current_account.id
@@ -75,7 +75,7 @@ module SignatureHeaders
     algorithm = signature_params[:algorithm]
     keyid     = signature_params[:keyid]
     return unless
-      algorithm.present? && supports_signature_algorithm?(algorithm) && current_account.supports_signature_algorithm?(algorithm)
+      algorithm.present? && supports_signature_algorithm?(algorithm)
 
     # Depending on the algorithm, we may have a digest as well
     digest = generate_digest_header(body: body, algorithm: algorithm)

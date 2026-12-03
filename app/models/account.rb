@@ -109,13 +109,6 @@ class Account < ApplicationRecord
   before_create :generate_ecdsa_p384_keys!
   before_create :generate_ml_dsa_keys!
 
-  # NOTE(ezekg) accounts that haven't been seeded yet obtain a keypair when they explicitly opt in
-  before_update :generate_ecdsa_p384_keys!,
-    if: -> { will_save_change_to_signature_algorithm? && signature_algorithm == 'ecdsa-p384' && ecdsa_p384_private_key.nil? }
-
-  before_update :generate_ml_dsa_keys!,
-    if: -> { will_save_change_to_signature_algorithm? && signature_algorithm == 'ml-dsa-87' && ml_dsa_private_key.nil? }
-
   after_commit :clear_cache!,
     on: %i[update destroy]
 
@@ -240,19 +233,6 @@ class Account < ApplicationRecord
       has_attribute?(:signature_algorithm)
 
     signature_algorithm.presence || DEFAULT_SIGNATURE_ALGORITHM
-  end
-
-  # whether or not the account is able to sign using the given algorithm, i.e. newer
-  # algorithms may not have a keypair for accounts that haven't been seeded yet
-  def supports_signature_algorithm?(algorithm)
-    case algorithm.to_s.downcase
-    when 'ml-dsa-87'
-      !!(has_attribute?(:ml_dsa_private_key) && ml_dsa_private_key.present?)
-    when 'ecdsa-p384'
-      !!(has_attribute?(:ecdsa_p384_private_key) && ecdsa_p384_private_key.present?)
-    else
-      algorithm.to_s.downcase.in?(SIGNATURE_ALGORITHMS)
-    end
   end
 
   # TODO(ezekg) Temp attributes for backwards compat during DSA/ECDSA deploy

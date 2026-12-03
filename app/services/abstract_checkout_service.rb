@@ -44,9 +44,6 @@ class AbstractCheckoutService < BaseService
     raise InvalidAlgorithmError, 'invalid signing algorithm' unless
       signing_algorithm.in?(SIGNING_ALGORITHMS)
 
-    raise InvalidAlgorithmError, 'unsupported signing algorithm' unless
-      account.supports_signature_algorithm?(signing_algorithm)
-
     @renderer    = Keygen::JSONAPI::Renderer.new(account:, api_version:, context: :checkout)
     @account     = account
     @ttl         = ttl
