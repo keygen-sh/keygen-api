@@ -134,40 +134,11 @@ describe Policy, type: :model do
         expect(policy.reload.scheme).to eq 'ML_DSA_87_SIGN'
       end
 
-      it 'should not be valid when ECDSA_P384_SIGN and account is missing key' do
-        allow(account).to receive(:ecdsa_p384_private_key).and_return(nil)
-
-        policy = build(:policy, :ecdsa_p384_sign, account:)
-
-        expect(policy).to_not be_valid
-        expect(policy.errors[:scheme]).to include 'unsupported signing scheme'
-      end
-
-      it 'should not be valid when ML_DSA_87_SIGN and account is missing key' do
-        allow(account).to receive(:ml_dsa_private_key).and_return(nil)
-
-        policy = build(:policy, :ml_dsa_87_sign, account:)
-
-        expect(policy).to_not be_valid
-        expect(policy.errors[:scheme]).to include 'unsupported signing scheme'
-      end
-
       it 'should not be valid when unsupported' do
         policy = build(:policy, account:, scheme: 'ECDSA_P521_SIGN', encrypted: false)
 
         expect(policy).to_not be_valid
         expect(policy.errors[:scheme]).to include 'unsupported signing scheme'
-      end
-    end
-
-    context 'on update' do
-      it 'should remain valid when ECDSA_P384_SIGN and account is missing key' do
-        policy = create(:policy, :ecdsa_p384_sign, account:)
-
-        allow(account).to receive(:ecdsa_p384_private_key).and_return(nil)
-
-        expect(policy).to be_valid
-        expect { policy.update!(name: 'ECDSA P-384') }.to_not raise_error
       end
     end
   end

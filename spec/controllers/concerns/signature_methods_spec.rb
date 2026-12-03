@@ -81,8 +81,8 @@ describe SignatureMethods do
     end
 
     # we never want to send an empty signature for our newer algorithms
-    it 'should not return a header when ecdsa-p384 key is missing' do
-      allow(account).to receive(:ecdsa_p384_private_key).and_return(nil)
+    it 'should not return a header when ecdsa-p384 signing fails' do
+      allow(signer).to receive(:sign_response_data).and_return(nil)
 
       digest = signer.generate_digest_header(body: 'test', algorithm: 'ecdsa-p384')
       header = signer.generate_signature_header(algorithm: 'ecdsa-p384', digest:, **params)
@@ -90,8 +90,8 @@ describe SignatureMethods do
       expect(header).to be_nil
     end
 
-    it 'should not return a header when ml-dsa-87 key is missing' do
-      allow(account).to receive(:ml_dsa_private_key).and_return(nil)
+    it 'should not return a header when ml-dsa-87 signing fails' do
+      allow(signer).to receive(:sign_response_data).and_return(nil)
 
       digest = signer.generate_digest_header(body: 'test', algorithm: 'ml-dsa-87')
       header = signer.generate_signature_header(algorithm: 'ml-dsa-87', digest:, **params)

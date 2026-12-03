@@ -28,11 +28,6 @@ class WebhookEndpoint < ApplicationRecord
     inclusion: { in: %w[ed25519 rsa-pss-sha256 rsa-sha256 ecdsa-p256 ecdsa-p384 ml-dsa-87], message: 'unsupported signature algorithm' },
     allow_nil: true
 
-  validate if: -> { signature_algorithm? && signature_algorithm_changed? && account.present? } do
-    errors.add :signature_algorithm, :not_supported, message: 'unsupported signature algorithm' unless
-      account.supports_signature_algorithm?(signature_algorithm)
-  end
-
   validates :api_version,
     allow_nil: true,
     inclusion: {

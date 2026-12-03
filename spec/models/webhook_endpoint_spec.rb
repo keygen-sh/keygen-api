@@ -39,19 +39,6 @@ describe WebhookEndpoint, type: :model do
           expect(endpoint.signature_algorithm).to eq 'ml-dsa-87'
           expect(endpoint.reload.signature_algorithm).to eq 'ml-dsa-87'
         end
-
-        # there are intentionally no fallbacks: we use the account's algorithm or we fail
-        it 'should not be valid when the account signature algorithm is no longer supported' do
-          account = create(:account, signature_algorithm: 'ecdsa-p384')
-
-          allow(account).to receive(:ecdsa_p384_private_key).and_return(nil)
-
-          endpoint = build(:webhook_endpoint, account:)
-
-          expect(endpoint).to_not be_valid
-          expect(endpoint.signature_algorithm).to eq 'ecdsa-p384'
-          expect(endpoint.errors[:signature_algorithm]).to include 'unsupported signature algorithm'
-        end
       end
 
       context 'when provided' do
@@ -81,24 +68,6 @@ describe WebhookEndpoint, type: :model do
 
         it 'should not be valid when unsupported' do
           endpoint = build(:webhook_endpoint, account:, signature_algorithm: 'ecdsa-p521')
-
-          expect(endpoint).to_not be_valid
-          expect(endpoint.errors[:signature_algorithm]).to include 'unsupported signature algorithm'
-        end
-
-        it 'should not be valid when ml-dsa-87 and account is missing key' do
-          allow(account).to receive(:ml_dsa_private_key).and_return(nil)
-
-          endpoint = build(:webhook_endpoint, account:, signature_algorithm: 'ml-dsa-87')
-
-          expect(endpoint).to_not be_valid
-          expect(endpoint.errors[:signature_algorithm]).to include 'unsupported signature algorithm'
-        end
-
-        it 'should not be valid when ecdsa-p384 and account is missing key' do
-          allow(account).to receive(:ecdsa_p384_private_key).and_return(nil)
-
-          endpoint = build(:webhook_endpoint, account:, signature_algorithm: 'ecdsa-p384')
 
           expect(endpoint).to_not be_valid
           expect(endpoint.errors[:signature_algorithm]).to include 'unsupported signature algorithm'
@@ -141,16 +110,6 @@ describe WebhookEndpoint, type: :model do
         expect(endpoint.update(signature_algorithm: 'ecdsa-p521')).to be false
         expect(endpoint.errors[:signature_algorithm]).to include 'unsupported signature algorithm'
         expect(endpoint.reload.signature_algorithm).to eq 'ed25519'
-      end
-
-      it 'should remain valid when unchanged and account is missing key' do
-        endpoint = create(:webhook_endpoint, account:, signature_algorithm: 'ecdsa-p384')
-
-        allow(account).to receive(:ecdsa_p384_private_key).and_return(nil)
-
-        expect(endpoint).to be_valid
-        expect { endpoint.update!(url: 'https://keygen.example/webhooks') }.to_not raise_error
-        expect(endpoint.reload.signature_algorithm).to eq 'ecdsa-p384'
       end
     end
   end

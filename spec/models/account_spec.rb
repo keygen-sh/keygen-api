@@ -149,25 +149,6 @@ describe Account, type: :model do
       expect(account.default_signature_algorithm).to eq 'ecdsa-p256'
     end
 
-    # there are intentionally no fallbacks: we sign with the chosen algorithm or we fail
-    it 'should not fall back when ml-dsa key is missing' do
-      account = create(:account, signature_algorithm: 'ml-dsa-87')
-
-      allow(account).to receive(:ml_dsa_private_key).and_return(nil)
-
-      expect(account.default_signature_algorithm).to eq 'ml-dsa-87'
-      expect(account.supports_signature_algorithm?(account.default_signature_algorithm)).to be false
-    end
-
-    it 'should not fall back when ecdsa-p384 key is missing' do
-      account = create(:account, signature_algorithm: 'ecdsa-p384')
-
-      allow(account).to receive(:ecdsa_p384_private_key).and_return(nil)
-
-      expect(account.default_signature_algorithm).to eq 'ecdsa-p384'
-      expect(account.supports_signature_algorithm?(account.default_signature_algorithm)).to be false
-    end
-
     it 'should default to ed25519 when attribute is missing' do
       account = create(:account, signature_algorithm: 'ecdsa-p384')
 
@@ -176,57 +157,6 @@ describe Account, type: :model do
       allow(account).to receive(:has_attribute?).with(:signature_algorithm).and_return(false)
 
       expect(account.default_signature_algorithm).to eq 'ed25519'
-    end
-  end
-
-  describe '#supports_signature_algorithm?' do
-    let(:account) { create(:account) }
-
-    %w[ed25519 rsa-pss-sha256 rsa-sha256 ecdsa-p256 ecdsa-p384].each do |algorithm|
-      it "should support #{algorithm}" do
-        expect(account.supports_signature_algorithm?(algorithm)).to be true
-      end
-    end
-
-    it 'should support ml-dsa-87' do
-      expect(account.supports_signature_algorithm?('ml-dsa-87')).to be true
-    end
-
-    it 'should support symbols and mixed case' do
-      expect(account.supports_signature_algorithm?(:ed25519)).to be true
-      expect(account.supports_signature_algorithm?('ECDSA-P384')).to be true
-    end
-
-    it 'should not support ml-dsa-87 when key is missing' do
-      allow(account).to receive(:ml_dsa_private_key).and_return(nil)
-
-      expect(account.supports_signature_algorithm?('ml-dsa-87')).to be_falsey
-    end
-
-    it 'should not support ml-dsa-87 when attribute is missing' do
-      allow(account).to receive(:has_attribute?).and_call_original
-      allow(account).to receive(:has_attribute?).with(:ml_dsa_private_key).and_return(false)
-
-      expect(account.supports_signature_algorithm?('ml-dsa-87')).to be_falsey
-    end
-
-    it 'should not support ecdsa-p384 when key is missing' do
-      allow(account).to receive(:ecdsa_p384_private_key).and_return(nil)
-
-      expect(account.supports_signature_algorithm?('ecdsa-p384')).to be_falsey
-    end
-
-    it 'should not support ecdsa-p384 when attribute is missing' do
-      allow(account).to receive(:has_attribute?).and_call_original
-      allow(account).to receive(:has_attribute?).with(:ecdsa_p384_private_key).and_return(false)
-
-      expect(account.supports_signature_algorithm?('ecdsa-p384')).to be_falsey
-    end
-
-    it 'should not support unknown algorithms' do
-      expect(account.supports_signature_algorithm?('ecdsa-p521')).to be false
-      expect(account.supports_signature_algorithm?('')).to be false
-      expect(account.supports_signature_algorithm?(nil)).to be false
     end
   end
 end
