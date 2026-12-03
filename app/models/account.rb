@@ -109,7 +109,7 @@ class Account < ApplicationRecord
   before_create :generate_ecdsa_p384_keys!
   before_create :generate_ml_dsa_keys!, if: -> { Keygen.ml_dsa? }
 
-  # NOTE(ezekg) Accounts that haven't been seeded yet, e.g. accounts created before the
+  # NOTE(ezekg) accounts that haven't been seeded yet, e.g. accounts created before the
   #             runtime supported ml-dsa, obtain a keypair when they explicitly opt in.
   before_update :generate_ecdsa_p384_keys!,
     if: -> { will_save_change_to_signature_algorithm? && signature_algorithm == 'ecdsa-p384' && ecdsa_p384_private_key.nil? }
@@ -237,8 +237,8 @@ class Account < ApplicationRecord
   # the account's default signature algorithm when one isn't explicitly requested, e.g.
   # for response signatures, license and machine files, and new webhook endpoints
   #
-  # NOTE(ezekg) There are intentionally no fallbacks here: when an account has chosen an
-  #             algorithm, we either sign with that algorithm or we fail. Clients expect
+  # NOTE(ezekg) there are intentionally no fallbacks here: when an account has chosen an
+  #             algorithm, we either sign with that algorithm or we fail. clients expect
   #             a certain algorithm, and substituting another breaks verification.
   def default_signature_algorithm
     # NOTE(ezekg) cached accounts may predate the column during a deploy

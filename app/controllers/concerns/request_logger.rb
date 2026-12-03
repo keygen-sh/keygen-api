@@ -44,8 +44,8 @@ module RequestLogger
     Keygen-Version
   ]
 
-  # NOTE(ezekg) Post-quantum signatures are large, e.g. ml-dsa-87 is ~6kb encoded vs
-  #             88 bytes for ed25519, and we store the signature header twice. We
+  # NOTE(ezekg) post-quantum signatures are large, e.g. ml-dsa-87 is ~6kb encoded vs
+  #             88 bytes for ed25519, and we store the signature header twice. we
   #             middle-truncate all signatures since a logged signature is only
   #             for identification, not for verification.
   REQUEST_LOG_TRUNCATED_SIGNATURE_SIZE = 16 # kept at each end

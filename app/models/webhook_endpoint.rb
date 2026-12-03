@@ -13,7 +13,7 @@ class WebhookEndpoint < ApplicationRecord
   has_environment
   has_account
 
-  # NOTE(ezekg) The column has a database default, so we can't rely on nil to determine
+  # NOTE(ezekg) the column has a database default, so we can't rely on nil to determine
   #             whether or not an algorithm was provided.
   before_validation -> { self.signature_algorithm = account.default_signature_algorithm },
     unless: -> { signature_algorithm_came_from_user? || account.nil? },
