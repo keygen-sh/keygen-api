@@ -73,6 +73,7 @@ module Api::V1
           param :name, type: :string, optional: true
           param :slug, type: :string, optional: true
           param :api_version, type: :string, inclusion: { in: RequestMigrations.supported_versions }, optional: true
+          param :signature_algorithm, type: :string, inclusion: { in: Account::SIGNATURE_ALGORITHMS }, optional: true
           param :protected, type: :boolean, optional: true
         end
       end

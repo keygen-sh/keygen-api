@@ -54,7 +54,9 @@ Feature: Create account
         "keys": {
           "ed25519": "$~accounts[0].ed25519_public_key",
           "rsa2048": "$~accounts[0].public_key",
-          "ecdsa": "$~accounts[0].ecdsa_public_key"
+          "ecdsa": "$~accounts[0].ecdsa_public_key",
+          "ecdsaP384": "$~accounts[0].ecdsa_p384_public_key",
+          "mlDsa87": "$~accounts[0].ml_dsa_public_key"
         }
       }
       """
@@ -157,7 +159,9 @@ Feature: Create account
         "keys": {
           "ed25519": "$~accounts[0].ed25519_public_key",
           "rsa2048": "$~accounts[0].public_key",
-          "ecdsa": "$~accounts[0].ecdsa_public_key"
+          "ecdsa": "$~accounts[0].ecdsa_public_key",
+          "ecdsaP384": "$~accounts[0].ecdsa_p384_public_key",
+          "mlDsa87": "$~accounts[0].ml_dsa_public_key"
         }
       }
       """
@@ -240,6 +244,42 @@ Feature: Create account
     And the response body should be an "account" with the following attributes:
       """
       { "apiVersion": "1.5" }
+      """
+
+  Scenario: Anonymous creates an account (default signature algorithm)
+    When I send a POST request to "/accounts" with the following:
+      """
+      {
+        "data": {
+          "type": "accounts",
+          "attributes": {
+            "name": "Post Quantum",
+            "slug": "post-quantum"
+          },
+          "relationships": {
+            "plan": {
+              "data": { "type": "plans", "id": "$plan[0]" }
+            },
+            "admins": {
+              "data": [
+                {
+                  "type": "user",
+                  "attributes": { "firstName": "John", "lastName": "Doe", "email": "john.doe@keygen.example", "password": "secret" }
+                }
+              ]
+            }
+          }
+        }
+      }
+      """
+    Then the response status should be "201"
+    And the response body should be an "account" with the following attributes:
+      """
+      { "signatureAlgorithm": "ed25519" }
+      """
+    And the account "post-quantum" should have the following attributes:
+      """
+      { "signatureAlgorithm": null }
       """
 
   Scenario: Anonymous creates an account with a referral ID

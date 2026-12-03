@@ -6,6 +6,9 @@ class AccountSerializer < BaseSerializer
   attribute :name
   attribute :slug
   attribute :api_version
+  attribute :signature_algorithm do
+    @object.default_signature_algorithm
+  end
   attribute :status
   attribute :protected
   attribute :created do
@@ -131,12 +134,17 @@ class AccountSerializer < BaseSerializer
     rsa2048_key = Base64.strict_encode64(@object.public_key)
     ecdsa_key   = Base64.strict_encode64(@object.ecdsa_public_key)
 
+    ecdsa_p384_key = Base64.strict_encode64(@object.ecdsa_p384_public_key)
+    ml_dsa_87_key  = Base64.strict_encode64(@object.ml_dsa_public_key)
+
     meta = {
       public_key: rsa2048_key,
       keys: {
         ed25519: ed25519_key,
         rsa2048: rsa2048_key,
         ecdsa: ecdsa_key,
+        ecdsaP384: ecdsa_p384_key,
+        mlDsa87: ml_dsa_87_key,
       }
     }
 

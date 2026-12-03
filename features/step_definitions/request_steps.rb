@@ -3,7 +3,7 @@
 World Rack::Test::Methods
 
 Before do
-  algorithms = %w[ed25519 rsa-pss-sha256 rsa-sha256 ecdsa-p256]
+  algorithms = %w[ed25519 rsa-pss-sha256 rsa-sha256 ecdsa-p256 ecdsa-p384 ml-dsa-87]
 
   # Random accept signature
   header 'Keygen-Accept-Signature', %(algorithm="#{algorithms.sample}") if
@@ -1019,18 +1019,14 @@ Then /^the response should contain a valid(?: "([^\"]+)")? signature header for 
     if expected_algorithm.present?
       expect(algorithm).to eq expected_algorithm
     else
-      expect(algorithm).to satisfy { |v| %w[ed25519 rsa-pss-sha256 rsa-sha256 ecdsa-p256].include?(v) }
+      expect(algorithm).to satisfy { |v| %w[ed25519 rsa-pss-sha256 rsa-sha256 ecdsa-p256 ecdsa-p384 ml-dsa-87].include?(v) }
     end
 
     expect(keyid).to eq account.id
     expect(signature).to be_a String
     expect(headers).to eq %w[(request-target) host date digest]
 
-    sha256 = OpenSSL::Digest::SHA256.new
-    digest = sha256.digest(res.body)
-    enc    = Base64.strict_encode64(digest)
-
-    expect("sha-256=#{enc}").to eq res.headers['Digest']
+    expect(SignatureHelper.digest(body: res.body, signature_algorithm: algorithm)).to eq res.headers['Digest']
 
     ok = SignatureHelper.verify(
       account: account,
@@ -1095,6 +1091,12 @@ Then /^the response should be a "([^\"]+)" certificate signed using "([^\"]+)"$/
   when /ecdsa-p256/
     ec = OpenSSL::PKey::EC.new(account.ecdsa_public_key)
     ok = ec.verify(OpenSSL::Digest::SHA256.new, sig_bytes, signing_data) rescue false
+  when /ecdsa-p384/
+    ec = OpenSSL::PKey::EC.new(account.ecdsa_p384_public_key)
+    ok = ec.verify(OpenSSL::Digest::SHA384.new, sig_bytes, signing_data) rescue false
+  when /ml-dsa-87/
+    ml_dsa = OpenSSL::PKey.read(account.ml_dsa_public_key)
+    ok     = ml_dsa.verify(nil, sig_bytes, signing_data) rescue false
   end
 
   expect(ok).to be true
@@ -1253,6 +1255,12 @@ Then /^the response body should be a "([^\"]+)" with a certificate signed using 
   when /ecdsa-p256/
     ec = OpenSSL::PKey::EC.new(account.ecdsa_public_key)
     ok = ec.verify(OpenSSL::Digest::SHA256.new, sig_bytes, signing_data) rescue false
+  when /ecdsa-p384/
+    ec = OpenSSL::PKey::EC.new(account.ecdsa_p384_public_key)
+    ok = ec.verify(OpenSSL::Digest::SHA384.new, sig_bytes, signing_data) rescue false
+  when /ml-dsa-87/
+    ml_dsa = OpenSSL::PKey.read(account.ml_dsa_public_key)
+    ok     = ml_dsa.verify(nil, sig_bytes, signing_data) rescue false
   end
 
   expect(ok).to be true

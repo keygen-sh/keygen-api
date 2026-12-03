@@ -109,4 +109,24 @@ describe Policy, type: :model do
       end
     end
   end
+
+  describe '#scheme=' do
+    context 'on create' do
+      it 'should be valid when ECDSA_P256_SIGN' do
+        policy = build(:policy, :ecdsa_p256_sign, account:)
+
+        expect(policy).to be_valid
+      end
+
+      # signed keys are soft-deprecated, so newer algorithms are intentionally unsupported
+      %w[ECDSA_P384_SIGN ML_DSA_87_SIGN].each do |scheme|
+        it "should not be valid when #{scheme}" do
+          policy = build(:policy, account:, scheme:, encrypted: false)
+
+          expect(policy).to_not be_valid
+          expect(policy.errors[:scheme]).to include 'unsupported signing scheme'
+        end
+      end
+    end
+  end
 end

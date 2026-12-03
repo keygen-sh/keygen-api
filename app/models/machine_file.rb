@@ -9,10 +9,14 @@ class MachineFile
     aes-256-gcm+rsa-pss-sha256
     aes-256-gcm+rsa-sha256
     aes-256-gcm+ecdsa-p256
+    aes-256-gcm+ecdsa-p384
+    aes-256-gcm+ml-dsa-87
     base64+ed25519
     base64+rsa-pss-sha256
     base64+rsa-sha256
     base64+ecdsa-p256
+    base64+ecdsa-p384
+    base64+ml-dsa-87
   ].freeze
 
   attribute :account_id,     :uuid

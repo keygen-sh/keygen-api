@@ -76,7 +76,19 @@ class Account < ApplicationRecord
   tracks_nested_attributes_for :plan
 
   encrypts :ed25519_private_key
+  DEFAULT_SIGNATURE_ALGORITHM = 'ed25519'
+  SIGNATURE_ALGORITHMS       = %w[
+    ed25519
+    rsa-pss-sha256
+    rsa-sha256
+    ecdsa-p256
+    ecdsa-p384
+    ml-dsa-87
+  ].freeze
+
+  encrypts :ecdsa_p384_private_key
   encrypts :ecdsa_private_key
+  encrypts :ml_dsa_private_key
   encrypts :private_key
   encrypts :secret_key
 
@@ -94,6 +106,8 @@ class Account < ApplicationRecord
   before_create :generate_rsa_keys!
   before_create :generate_ed25519_keys!
   before_create :generate_ecdsa_keys!
+  before_create :generate_ecdsa_p384_keys!
+  before_create :generate_ml_dsa_keys!
 
   after_commit :clear_cache!,
     on: %i[update destroy]
@@ -120,6 +134,13 @@ class Account < ApplicationRecord
     inclusion: {
       message: 'unsupported version',
       in: RequestMigrations.supported_versions,
+    }
+
+  validates :signature_algorithm,
+    allow_nil: true,
+    inclusion: {
+      message: 'unsupported signature algorithm',
+      in: SIGNATURE_ALGORITHMS,
     }
 
   validate on: %i[create], if: -> { id_before_type_cast.present? } do
@@ -196,6 +217,16 @@ class Account < ApplicationRecord
 
   def email
     admins.last.email
+  end
+
+  # the account's default signature algorithm when one isn't explicitly requested, e.g.
+  # for response signatures, license and machine files, and new webhook endpoints
+  #
+  # NOTE(ezekg) there are intentionally no fallbacks here: when an account has chosen an
+  #             algorithm, we either sign with that algorithm or we fail. clients expect
+  #             a certain algorithm, and substituting another breaks verification.
+  def default_signature_algorithm
+    signature_algorithm.presence || DEFAULT_SIGNATURE_ALGORITHM
   end
 
   # TODO(ezekg) Temp attributes for backwards compat during DSA/ECDSA deploy
@@ -451,4 +482,28 @@ class Account < ApplicationRecord
     self.ecdsa_public_key  = ec.public_to_pem
   end
   alias_method :regenerate_ecdsa_keys!, :generate_ecdsa_keys!
+
+  def generate_ecdsa_p384_keys!
+    ec = if ecdsa_p384_private_key.nil?
+           OpenSSL::PKey::EC.generate('secp384r1') # aka nist-p384
+         else
+           OpenSSL::PKey::EC.new(ecdsa_p384_private_key)
+         end
+
+    self.ecdsa_p384_private_key = ec.private_to_pem
+    self.ecdsa_p384_public_key  = ec.public_to_pem
+  end
+  alias_method :regenerate_ecdsa_p384_keys!, :generate_ecdsa_p384_keys!
+
+  def generate_ml_dsa_keys!
+    key = if ml_dsa_private_key.nil?
+            OpenSSL::PKey.generate_key('ML-DSA-87')
+          else
+            OpenSSL::PKey.read(ml_dsa_private_key)
+          end
+
+    self.ml_dsa_private_key = key.private_to_pem
+    self.ml_dsa_public_key  = key.public_to_pem
+  end
+  alias_method :regenerate_ml_dsa_keys!, :generate_ml_dsa_keys!
 end

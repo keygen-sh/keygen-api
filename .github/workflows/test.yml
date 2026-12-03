@@ -27,15 +27,21 @@ env:
   AWS_SECRET_ACCESS_KEY: test
   AWS_BUCKET: test
   AWS_REGION: us-east-2
-  DATABASE_URL: postgres://postgres:postgres@localhost:5432
-  REPLICA_DATABASE_URL: postgres://postgres:postgres@localhost:5432
-  REDIS_URL: redis://localhost:6379
+  DATABASE_URL: postgres://postgres:postgres@postgres:5432
+  REPLICA_DATABASE_URL: postgres://postgres:postgres@postgres:5432
+  REDIS_URL: redis://redis:6379
+  # NOTE(ezekg) services are reached by hostname rather than localhost since we run
+  #             inside of a container, which database cleaner's safeguard rejects
+  DATABASE_CLEANER_ALLOW_REMOTE_DATABASE_URL: true
   RAILS_LOG_LEVEL: ${{vars.RAILS_LOG_LEVEL}}
   RAILS_ENV: test
   DEBUG: ${{vars.DEBUG}}
 jobs:
   ce:
     runs-on: depot-ubuntu-latest-16
+    # NOTE(ezekg) we require openssl >= 3.5 for ml-dsa, which the runner's ruby isn't
+    #             built against, so we run inside of a container that has it
+    container: ruby:3.4.13
     services:
       postgres:
         image: postgres:17-alpine
@@ -75,6 +81,9 @@ jobs:
           test-runner: ${{matrix.TEST_RUNNER}}
   ee:
     runs-on: depot-ubuntu-latest-16
+    # NOTE(ezekg) we require openssl >= 3.5 for ml-dsa, which the runner's ruby isn't
+    #             built against, so we run inside of a container that has it
+    container: ruby:3.4.13
     services:
       postgres:
         image: postgres:17-alpine
@@ -119,7 +128,7 @@ jobs:
       KEYGEN_EDITION: EE
       KEYGEN_MODE: ${{matrix.KEYGEN_MODE}}
       REPLICA_DATABASE_ENABLED: ${{matrix.REPLICA_DATABASE_ENABLED}}
-      CLICKHOUSE_DATABASE_URL: clickhouse://clickhouse:clickhouse@localhost:8123
+      CLICKHOUSE_DATABASE_URL: clickhouse://clickhouse:clickhouse@clickhouse:8123
       CLICKHOUSE_DATABASE_ENABLED: ${{matrix.CLICKHOUSE_DATABASE_ENABLED}}
       CLICKHOUSE_TLS_DISABLED: '1'
     steps:

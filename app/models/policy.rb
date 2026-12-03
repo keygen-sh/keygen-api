@@ -15,6 +15,10 @@ class Policy < ApplicationRecord
   include Pageable
   include Diffable
 
+  # NOTE(ezekg) signed keys are soft-deprecated, i.e. existing schemes continue to work but
+  #             no new schemes will be added, e.g. for ecdsa p-384 or ml-dsa. plaintext keys
+  #             combined with license files are recommended as a more secure and flexible
+  #             replacement, since license files support newer signature algorithms.
   CRYPTO_SCHEMES = %w[
     LEGACY_ENCRYPT
     RSA_2048_PKCS1_ENCRYPT

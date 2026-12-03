@@ -11,6 +11,12 @@ describe Account, type: :model do
     before do
       allow_any_instance_of(Account).to receive(:generate_ed25519_keys!).and_call_original
       allow_any_instance_of(Account).to receive(:generate_ecdsa_keys!).and_call_original
+      allow_any_instance_of(Account).to receive(:generate_ecdsa_p384_keys!).and_call_original
+      allow_any_instance_of(Account).to receive(:generate_ml_dsa_keys!).and_call_original
+
+      # these are generated before save when nil, so the readers also need to be unstubbed
+      allow_any_instance_of(Account).to receive(:ecdsa_p384_private_key).and_call_original
+      allow_any_instance_of(Account).to receive(:ml_dsa_private_key).and_call_original
       allow_any_instance_of(Account).to receive(:generate_rsa_keys!).and_call_original
     end
   end
@@ -47,5 +53,100 @@ describe Account, type: :model do
     users   = create_list(:user, 3, account:)
 
     expect { account.touch }.to_not change { account.admins.count }
+  end
+
+  describe '#signature_algorithm' do
+    context 'on create' do
+      it 'should not default for new accounts' do
+        account = create(:account)
+
+        expect(account.signature_algorithm).to be_nil
+        expect(account.reload.signature_algorithm).to be_nil
+      end
+
+      it 'should not default when provided' do
+        account = create(:account, signature_algorithm: 'ecdsa-p256')
+
+        expect(account.signature_algorithm).to eq 'ecdsa-p256'
+        expect(account.reload.signature_algorithm).to eq 'ecdsa-p256'
+      end
+
+      %w[ed25519 rsa-pss-sha256 rsa-sha256 ecdsa-p256 ecdsa-p384].each do |algorithm|
+        it "should be valid when #{algorithm}" do
+          account = build(:account, signature_algorithm: algorithm)
+          account.valid?
+
+          expect(account.errors[:signature_algorithm]).to be_empty
+        end
+      end
+
+      it 'should be valid when ml-dsa-87' do
+        account = build(:account, signature_algorithm: 'ml-dsa-87')
+        account.valid?
+
+        expect(account.errors[:signature_algorithm]).to be_empty
+      end
+
+      it 'should be valid when nil' do
+        account = build(:account, signature_algorithm: nil)
+        account.valid?
+
+        expect(account.errors[:signature_algorithm]).to be_empty
+      end
+
+      it 'should not be valid when unsupported' do
+        account = build(:account, signature_algorithm: 'ecdsa-p521')
+
+        expect(account).to_not be_valid
+        expect(account.errors[:signature_algorithm]).to include 'unsupported signature algorithm'
+      end
+    end
+
+    context 'on update' do
+      it 'should not default for existing accounts' do
+        account = create(:account)
+
+        expect { account.update!(name: 'Existing') }.to_not change { account.reload.signature_algorithm }
+        expect(account.signature_algorithm).to be_nil
+      end
+
+      it 'should update when supported' do
+        account = create(:account)
+
+        expect { account.update!(signature_algorithm: 'ecdsa-p384') }.to(
+          change { account.reload.signature_algorithm }.from(nil).to('ecdsa-p384'),
+        )
+      end
+
+      it 'should update when ml-dsa-87' do
+        account = create(:account)
+
+        expect { account.update!(signature_algorithm: 'ml-dsa-87') }.to(
+          change { account.reload.signature_algorithm }.from(nil).to('ml-dsa-87'),
+        )
+      end
+
+      it 'should not update when unsupported' do
+        account = create(:account)
+
+        expect(account.update(signature_algorithm: 'ecdsa-p521')).to be false
+        expect(account.errors[:signature_algorithm]).to include 'unsupported signature algorithm'
+        expect(account.reload.signature_algorithm).to be_nil
+      end
+    end
+  end
+
+  describe '#default_signature_algorithm' do
+    it 'should default to ed25519 for new accounts' do
+      account = create(:account)
+
+      expect(account.default_signature_algorithm).to eq 'ed25519'
+    end
+
+    it 'should use the signature algorithm when provided' do
+      account = create(:account, signature_algorithm: 'ecdsa-p256')
+
+      expect(account.default_signature_algorithm).to eq 'ecdsa-p256'
+    end
   end
 end
