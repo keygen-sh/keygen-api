@@ -83,6 +83,11 @@ module SignatureHeaders
     return unless
       algorithm.present? && supports_signature_algorithm?(algorithm)
 
+    # skip signature header if the account doesn't have a key pair, e.g. when
+    # the accept-signature header was rejected for an opt-in algorithm
+    return unless
+      current_account.key_pair?(algorithm)
+
     # Depending on the algorithm, we may have a digest as well
     digest = generate_digest_header(body: body, algorithm: algorithm)
     sig    = generate_signature_header(
