@@ -149,4 +149,115 @@ describe Account, type: :model do
       expect(account.default_signature_algorithm).to eq 'ecdsa-p256'
     end
   end
+
+  describe 'public keys' do
+    # FIXME(ezekg) unstub key generation and readers (see support/helpers/stub_helper.rb)
+    before do
+      %i[
+        generate_rsa_keys! private_key public_key
+        generate_ed25519_keys! ed25519_private_key ed25519_public_key
+        generate_ecdsa_keys! ecdsa_private_key ecdsa_public_key
+        generate_ecdsa_p384_keys! ecdsa_p384_private_key ecdsa_p384_public_key
+        generate_ml_dsa_keys! ml_dsa_private_key ml_dsa_public_key
+      ].each do |method|
+        allow_any_instance_of(Account).to receive(method).and_call_original
+      end
+    end
+
+    def count_queries(&)
+      count    = 0
+      callback = -> (*, payload) { count += 1 unless payload[:name] in 'SCHEMA' | 'TRANSACTION' }
+
+      ActiveSupport::Notifications.subscribed(callback, 'sql.active_record', &)
+
+      count
+    end
+
+    def pick_public_keys(account)
+      Account.where(id: account.id).pick(
+        *Account::PUBLIC_KEY_COLUMNS.map { Account.arel_table[it] },
+      )
+    end
+
+    it 'should not select public keys by default' do
+      account = create(:account)
+      record  = Account.find(account.id)
+
+      expect(record.attributes.keys).to_not include(*Account::PUBLIC_KEY_COLUMNS)
+      expect(Account.column_names).to_not include(*Account::PUBLIC_KEY_COLUMNS)
+    end
+
+    it 'should persist public keys on create' do
+      account = create(:account)
+
+      expect(pick_public_keys(account)).to eq [
+        account.public_key,
+        account.ed25519_public_key,
+        account.ecdsa_public_key,
+        account.ecdsa_p384_public_key,
+        account.ml_dsa_public_key,
+      ]
+
+      expect(pick_public_keys(account)).to all be_present
+    end
+
+    it 'should lazily load a public key' do
+      account = create(:account)
+      record  = Account.find(account.id)
+
+      expect(count_queries { record.ml_dsa_public_key }).to eq 1
+      expect(count_queries { record.ml_dsa_public_key }).to eq 0
+      expect(count_queries { record.ed25519_public_key }).to eq 1
+
+      expect(record.ml_dsa_public_key).to eq account.ml_dsa_public_key
+      expect(record.ml_dsa_public_key).to start_with '-----BEGIN PUBLIC KEY-----'
+    end
+
+    it 'should load public keys in a single query' do
+      account = create(:account)
+      record  = Account.find(account.id)
+
+      expect(count_queries { record.load_public_keys }).to eq 1
+      expect(count_queries {
+        record.public_key
+        record.ed25519_public_key
+        record.ecdsa_public_key
+        record.ecdsa_p384_public_key
+        record.ml_dsa_public_key
+      }).to eq 0
+
+      expect(record.ecdsa_p384_public_key).to eq account.ecdsa_p384_public_key
+    end
+
+    it 'should not load public keys for new records' do
+      account = build(:account)
+
+      expect(count_queries { account.ml_dsa_public_key }).to eq 0
+      expect(account.ml_dsa_public_key).to be_nil
+    end
+
+    it 'should persist regenerated public keys' do
+      account = create(:account)
+      record  = Account.find(account.id)
+
+      expect { record.send(:regenerate_ml_dsa_keys!) }.to_not change { record.ml_dsa_public_key }
+
+      record.update!(ml_dsa_private_key: nil)
+      record.send(:regenerate_ml_dsa_keys!)
+      record.save!
+
+      expect(record.ml_dsa_public_key).to_not eq account.ml_dsa_public_key
+      expect(Account.find(account.id).ml_dsa_public_key).to eq record.ml_dsa_public_key
+      expect(Account.find(account.id).ml_dsa_private_key).to eq record.ml_dsa_private_key
+    end
+
+    it 'should reset public keys on reload' do
+      account = create(:account)
+      record  = Account.find(account.id)
+
+      record.ml_dsa_public_key = 'foo'
+
+      expect(record.reload.ml_dsa_public_key).to eq account.ml_dsa_public_key
+    end
+  end
 end

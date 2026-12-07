@@ -19,6 +19,20 @@ Feature: Show account
     Then the response status should be "200"
     And the response should contain a valid signature header for "test1"
     And the response body should be an "account"
+    And the response body should be an "account" with no meta
+    And sidekiq should have 0 "request-log" jobs
+
+  Scenario: Admin retrieves their account (v1.8)
+    Given I am an admin of account "test1"
+    And I use an authentication token
+    And I use API version "1.8"
+    When I send a GET request to "/accounts/test1"
+    Then the response status should be "200"
+    And the response should contain a valid signature header for "test1"
+    And the response should contain the following headers:
+      """
+      { "Keygen-Version": "1.8" }
+      """
     And the response body should be an "account" with the following meta:
       """
       {
@@ -26,13 +40,33 @@ Feature: Show account
         "keys": {
           "ed25519": "$~accounts[0].ed25519_public_key",
           "rsa2048": "$~accounts[0].public_key",
-          "ecdsa": "$~accounts[0].ecdsa_public_key",
-          "ecdsaP384": "$~accounts[0].ecdsa_p384_public_key",
-          "mlDsa87": "$~accounts[0].ml_dsa_public_key"
+          "ecdsa": "$~accounts[0].ecdsa_public_key"
         }
       }
       """
     And sidekiq should have 0 "request-log" jobs
+
+  Scenario: Admin retrieves their account (account pinned to v1.8)
+    Given the account "test1" has the following attributes:
+      """
+      { "apiVersion": "1.8" }
+      """
+    And I am an admin of account "test1"
+    And I use an authentication token
+    When I send a GET request to "/accounts/test1"
+    Then the response status should be "200"
+    And the response should contain a valid signature header for "test1"
+    And the response body should be an "account" with the following meta:
+      """
+      {
+        "publicKey": "$~accounts[0].public_key",
+        "keys": {
+          "ed25519": "$~accounts[0].ed25519_public_key",
+          "rsa2048": "$~accounts[0].public_key",
+          "ecdsa": "$~accounts[0].ecdsa_public_key"
+        }
+      }
+      """
 
   @ee
   Scenario: Isolated admin retrieves their account

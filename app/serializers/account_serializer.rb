@@ -130,32 +130,11 @@ class AccountSerializer < BaseSerializer
   end
 
   meta do
-    ed25519_key = Base64.strict_encode64(@object.ed25519_public_key)
-    rsa2048_key = Base64.strict_encode64(@object.public_key)
-    ecdsa_key   = Base64.strict_encode64(@object.ecdsa_public_key)
+    next unless
+      Keygen.cloud? && @object.slack_accepted_at?
 
-    ecdsa_p384_key = Base64.strict_encode64(@object.ecdsa_p384_public_key)
-    ml_dsa_87_key  = Base64.strict_encode64(@object.ml_dsa_public_key)
-
-    meta = {
-      public_key: rsa2048_key,
-      keys: {
-        ed25519: ed25519_key,
-        rsa2048: rsa2048_key,
-        ecdsa: ecdsa_key,
-        ecdsaP384: ecdsa_p384_key,
-        mlDsa87: ml_dsa_87_key,
-      }
+    {
+      slackDeeplink: "https://slack.com/app_redirect?channel=#{@object.slack_channel_id}&team=#{@object.slack_team_id}",
     }
-
-    if Keygen.cloud? && @object.slack_accepted_at?
-      meta = {
-        slack_deeplink: "https://slack.com/app_redirect?channel=#{@object.slack_channel_id}&team=#{@object.slack_team_id}",
-        **meta,
-      }
-    end
-
-    # FIXME(ezekg) base serializer should handle this
-    meta.transform_keys { it.to_s.camelize(:lower) }
   end
 end
