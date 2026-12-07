@@ -280,8 +280,10 @@ class Account < ApplicationRecord
 
     transaction do
       # NB(ezekg) lock the row without selecting the (large) keys
+      self.class.unscoped.where(id:).lock.pick(:id)
+
       next false if
-        self.class.unscoped.where(id:).lock.pick(Arel.sql("#{column} IS NOT NULL"))
+        self.class.unscoped.where(id:).where.not(column => nil).exists?
 
       case algorithm
       in 'ecdsa-p384' then generate_ecdsa_p384_keys!
