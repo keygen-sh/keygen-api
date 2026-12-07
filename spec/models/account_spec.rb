@@ -5,7 +5,7 @@ require 'spec_helper'
 
 describe Account, type: :model do
   it_behaves_like :encryptable do
-    let(:record) { create(:account, :with_key_pairs) }
+    let(:record) { create(:account, :with_ecdsa_p384_key_pair, :with_ml_dsa_87_key_pair) }
 
     # FIXME(ezekg) Unstub key generation methods (see support/helpers/stub_helper.rb)
     before do
@@ -200,7 +200,7 @@ describe Account, type: :model do
     end
 
     it 'should not select keys by default' do
-      account = create(:account, :with_key_pairs)
+      account = create(:account, :with_ecdsa_p384_key_pair, :with_ml_dsa_87_key_pair)
       record  = Account.find(account.id)
 
       key_columns.each do |column|
@@ -301,7 +301,7 @@ describe Account, type: :model do
     end
 
     it 'should lazily load a public key' do
-      account = create(:account, :with_key_pairs)
+      account = create(:account, :with_ecdsa_p384_key_pair, :with_ml_dsa_87_key_pair)
       record  = Account.find(account.id)
 
       expect(count_queries { record.ml_dsa_public_key }).to eq 1
@@ -313,7 +313,7 @@ describe Account, type: :model do
     end
 
     it 'should lazily load and decrypt a private key' do
-      account = create(:account, :with_key_pairs)
+      account = create(:account, :with_ecdsa_p384_key_pair, :with_ml_dsa_87_key_pair)
       record  = Account.find(account.id)
 
       expect(count_queries { record.ml_dsa_private_key }).to eq 1
@@ -325,7 +325,7 @@ describe Account, type: :model do
     end
 
     it 'should load keys in a single query' do
-      account = create(:account, :with_key_pairs)
+      account = create(:account, :with_ecdsa_p384_key_pair, :with_ml_dsa_87_key_pair)
       record  = Account.find(account.id)
 
       expect(count_queries { record.load_lazy_columns }).to eq 1
@@ -337,7 +337,7 @@ describe Account, type: :model do
     end
 
     it 'should not dirty the record when loading keys' do
-      record = Account.find(create(:account, :with_key_pairs).id)
+      record = Account.find(create(:account, :with_ecdsa_p384_key_pair, :with_ml_dsa_87_key_pair).id)
 
       record.load_lazy_columns
 
@@ -354,7 +354,7 @@ describe Account, type: :model do
     end
 
     it 'should encrypt private keys' do
-      account = create(:account, :with_key_pairs)
+      account = create(:account, :with_ecdsa_p384_key_pair, :with_ml_dsa_87_key_pair)
 
       Account::PRIVATE_KEY_COLUMNS.each do |column|
         raw = select_raw(account, column)
@@ -365,7 +365,7 @@ describe Account, type: :model do
     end
 
     it 'should persist regenerated keys' do
-      account = create(:account, :with_key_pairs)
+      account = create(:account, :with_ecdsa_p384_key_pair, :with_ml_dsa_87_key_pair)
       record  = Account.find(account.id)
 
       record.ml_dsa_private_key = nil
@@ -384,7 +384,7 @@ describe Account, type: :model do
     end
 
     it 'should lazily load keys after a cache round-trip' do
-      account = create(:account, :with_key_pairs)
+      account = create(:account, :with_ecdsa_p384_key_pair, :with_ml_dsa_87_key_pair)
       record  = Marshal.load(Marshal.dump(Account.find(account.id)))
 
       expect(record.has_attribute?(:ml_dsa_private_key)).to be false
@@ -392,7 +392,7 @@ describe Account, type: :model do
     end
 
     it 'should keep loaded keys after a cache round-trip' do
-      account = create(:account, :with_key_pairs)
+      account = create(:account, :with_ecdsa_p384_key_pair, :with_ml_dsa_87_key_pair)
       record  = Account.find(account.id)
 
       record.ed25519_private_key

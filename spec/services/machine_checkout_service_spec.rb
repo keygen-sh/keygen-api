@@ -4,7 +4,7 @@ require 'rails_helper'
 require 'spec_helper'
 
 describe MachineCheckoutService do
-  let(:account) { create(:account, :with_key_pairs) }
+  let(:account) { create(:account, :with_ecdsa_p384_key_pair, :with_ml_dsa_87_key_pair) }
   let(:license) { create(:license, account: account) }
   let(:machine) { create(:machine, license: license, account: account) }
 
@@ -749,7 +749,7 @@ describe MachineCheckoutService do
   end
 
   context 'when the account signature algorithm is ecdsa-p384' do
-    let(:account) { create(:account, :with_key_pairs).tap { it.update!(signature_algorithm: 'ecdsa-p384') } }
+    let(:account) { create(:account, :with_ecdsa_p384_key_pair).tap { it.update!(signature_algorithm: 'ecdsa-p384') } }
 
     context 'when the signing scheme is nil' do
       let(:license) { create(:license, account: account) }
@@ -948,7 +948,7 @@ describe MachineCheckoutService do
   end
 
   context 'when the account signature algorithm is ml-dsa-87' do
-    let(:account) { create(:account, :with_key_pairs).tap { it.update!(signature_algorithm: 'ml-dsa-87') } }
+    let(:account) { create(:account, :with_ml_dsa_87_key_pair).tap { it.update!(signature_algorithm: 'ml-dsa-87') } }
 
     context 'when the signing scheme is nil' do
       let(:license) { create(:license, account: account) }
