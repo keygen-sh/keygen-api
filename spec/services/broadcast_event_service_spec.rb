@@ -4,7 +4,7 @@ require 'rails_helper'
 require 'spec_helper'
 
 describe BroadcastEventService do
-  let(:account) { create(:account, :with_key_pairs) }
+  let(:account) { create(:account, :with_ecdsa_p384_key_pair, :with_ml_dsa_87_key_pair) }
   let(:endpoint) { create(:webhook_endpoint, account: account) }
   let(:resource) { create(:license, account: account) }
 

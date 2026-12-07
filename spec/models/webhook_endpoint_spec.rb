@@ -4,7 +4,7 @@ require 'rails_helper'
 require 'spec_helper'
 
 describe WebhookEndpoint, type: :model do
-  let(:account) { create(:account, :with_key_pairs) }
+  let(:account) { create(:account, :with_ecdsa_p384_key_pair, :with_ml_dsa_87_key_pair) }
 
   describe '#signature_algorithm=' do
     context 'on create' do
@@ -25,7 +25,7 @@ describe WebhookEndpoint, type: :model do
         end
 
         it 'should default to ecdsa-p384 for accounts using ecdsa-p384' do
-          account  = create(:account, :with_key_pairs).tap { it.update!(signature_algorithm: 'ecdsa-p384') }
+          account  = create(:account, :with_ecdsa_p384_key_pair).tap { it.update!(signature_algorithm: 'ecdsa-p384') }
           endpoint = create(:webhook_endpoint, account:)
 
           expect(endpoint.signature_algorithm).to eq 'ecdsa-p384'
@@ -33,7 +33,7 @@ describe WebhookEndpoint, type: :model do
         end
 
         it 'should default to ml-dsa-87 for accounts using ml-dsa-87' do
-          account  = create(:account, :with_key_pairs).tap { it.update!(signature_algorithm: 'ml-dsa-87') }
+          account  = create(:account, :with_ml_dsa_87_key_pair).tap { it.update!(signature_algorithm: 'ml-dsa-87') }
           endpoint = create(:webhook_endpoint, account:)
 
           expect(endpoint.signature_algorithm).to eq 'ml-dsa-87'
@@ -59,7 +59,7 @@ describe WebhookEndpoint, type: :model do
         end
 
         it 'should use ed25519 for accounts using ecdsa-p384' do
-          account  = create(:account, :with_key_pairs).tap { it.update!(signature_algorithm: 'ecdsa-p384') }
+          account  = create(:account, :with_ecdsa_p384_key_pair).tap { it.update!(signature_algorithm: 'ecdsa-p384') }
           endpoint = create(:webhook_endpoint, account:, signature_algorithm: 'ed25519')
 
           expect(endpoint.signature_algorithm).to eq 'ed25519'

@@ -126,7 +126,7 @@ describe Keygen::Exporter do
   end
 
   context 'with keys' do
-    let(:account) { create(:account, :with_key_pairs) }
+    let(:account) { create(:account, :with_ecdsa_p384_key_pair, :with_ml_dsa_87_key_pair) }
 
     # FIXME(ezekg) unstub key generation and readers (see support/helpers/stub_helper.rb)
     before do
