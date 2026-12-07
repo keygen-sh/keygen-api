@@ -87,6 +87,13 @@ class Account < ApplicationRecord
     ml-dsa-87
   ].freeze
 
+  # NB(ezekg) newer algorithms are opt-in, i.e. their key pairs are only generated on
+  #           request rather than for every account, since most will never use them
+  OPT_IN_SIGNATURE_ALGORITHMS = {
+    'ecdsa-p384' => 'ecdsa_p384_public_key',
+    'ml-dsa-87'  => 'ml_dsa_public_key',
+  }.freeze
+
   # NB(ezekg) keys are not selected by default since they can be large, e.g. ml-dsa-87
   #           keys, and most requests use at most one of them
   PUBLIC_KEY_COLUMNS = %w[
@@ -135,8 +142,6 @@ class Account < ApplicationRecord
   before_create :generate_rsa_keys!
   before_create :generate_ed25519_keys!
   before_create :generate_ecdsa_keys!
-  before_create :generate_ecdsa_p384_keys!
-  before_create :generate_ml_dsa_keys!
 
   after_commit :clear_cache!,
     on: %i[update destroy]
@@ -171,6 +176,11 @@ class Account < ApplicationRecord
       message: 'unsupported signature algorithm',
       in: SIGNATURE_ALGORITHMS,
     }
+
+  validate if: -> { signature_algorithm_changed? && OPT_IN_SIGNATURE_ALGORITHMS.key?(signature_algorithm) } do
+    errors.add :signature_algorithm, :not_found, message: 'key pair not found' unless
+      key_pair?(signature_algorithm)
+  end
 
   validate on: %i[create], if: -> { id_before_type_cast.present? } do
     errors.add :id, :invalid, message: 'must be a valid UUID' if
@@ -256,6 +266,39 @@ class Account < ApplicationRecord
   #             a certain algorithm, and substituting another breaks verification.
   def default_signature_algorithm
     signature_algorithm.presence || DEFAULT_SIGNATURE_ALGORITHM
+  end
+
+  # checks whether the account has a key pair for the given signature algorithm, i.e.
+  # whether or not an opt-in key pair has been generated, without loading the key
+  def key_pair?(algorithm)
+    algorithm = algorithm.to_s.downcase
+    column    = OPT_IN_SIGNATURE_ALGORITHMS[algorithm]
+    return SIGNATURE_ALGORITHMS.include?(algorithm) if
+      column.nil?
+
+    return attribute_present?(column) if
+      has_attribute?(column)
+
+    self.class.unscoped.where(id:).where.not(column => nil).exists?
+  end
+
+  # generates an opt-in key pair, returning false when one already exists since an
+  # existing key pair must never be replaced, i.e. it'd invalidate its signatures
+  def generate_key_pair(algorithm)
+    column = OPT_IN_SIGNATURE_ALGORITHMS.fetch(algorithm)
+
+    transaction do
+      # NB(ezekg) lock the row without selecting the (large) keys
+      next false if
+        self.class.unscoped.where(id:).lock.pick(Arel.sql("#{column} IS NOT NULL"))
+
+      case algorithm
+      in 'ecdsa-p384' then generate_ecdsa_p384_keys!
+      in 'ml-dsa-87'  then generate_ml_dsa_keys!
+      end
+
+      save!
+    end
   end
 
   # NB(ezekg) keys are no longer marshaled, so old processes must not read new accounts

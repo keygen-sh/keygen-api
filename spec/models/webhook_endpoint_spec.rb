@@ -4,7 +4,7 @@ require 'rails_helper'
 require 'spec_helper'
 
 describe WebhookEndpoint, type: :model do
-  let(:account) { create(:account) }
+  let(:account) { create(:account, :with_key_pairs) }
 
   describe '#signature_algorithm=' do
     context 'on create' do
@@ -25,7 +25,7 @@ describe WebhookEndpoint, type: :model do
         end
 
         it 'should default to ecdsa-p384 for accounts using ecdsa-p384' do
-          account  = create(:account, signature_algorithm: 'ecdsa-p384')
+          account  = create(:account, :with_key_pairs).tap { it.update!(signature_algorithm: 'ecdsa-p384') }
           endpoint = create(:webhook_endpoint, account:)
 
           expect(endpoint.signature_algorithm).to eq 'ecdsa-p384'
@@ -33,7 +33,7 @@ describe WebhookEndpoint, type: :model do
         end
 
         it 'should default to ml-dsa-87 for accounts using ml-dsa-87' do
-          account  = create(:account, signature_algorithm: 'ml-dsa-87')
+          account  = create(:account, :with_key_pairs).tap { it.update!(signature_algorithm: 'ml-dsa-87') }
           endpoint = create(:webhook_endpoint, account:)
 
           expect(endpoint.signature_algorithm).to eq 'ml-dsa-87'
@@ -59,11 +59,20 @@ describe WebhookEndpoint, type: :model do
         end
 
         it 'should use ed25519 for accounts using ecdsa-p384' do
-          account  = create(:account, signature_algorithm: 'ecdsa-p384')
+          account  = create(:account, :with_key_pairs).tap { it.update!(signature_algorithm: 'ecdsa-p384') }
           endpoint = create(:webhook_endpoint, account:, signature_algorithm: 'ed25519')
 
           expect(endpoint.signature_algorithm).to eq 'ed25519'
           expect(endpoint.reload.signature_algorithm).to eq 'ed25519'
+        end
+
+        %w[ecdsa-p384 ml-dsa-87].each do |algorithm|
+          it "should not be valid when #{algorithm} (no key pair)" do
+            endpoint = build(:webhook_endpoint, account: create(:account), signature_algorithm: algorithm)
+
+            expect(endpoint).to_not be_valid
+            expect(endpoint.errors[:signature_algorithm]).to include 'key pair not found'
+          end
         end
 
         it 'should not be valid when unsupported' do
@@ -102,6 +111,16 @@ describe WebhookEndpoint, type: :model do
         expect { endpoint.update!(signature_algorithm: 'ml-dsa-87') }.to(
           change { endpoint.reload.signature_algorithm }.from('ed25519').to('ml-dsa-87'),
         )
+      end
+
+      %w[ecdsa-p384 ml-dsa-87].each do |algorithm|
+        it "should not update when #{algorithm} (no key pair)" do
+          endpoint = create(:webhook_endpoint, account: create(:account))
+
+          expect(endpoint.update(signature_algorithm: algorithm)).to be false
+          expect(endpoint.errors[:signature_algorithm]).to include 'key pair not found'
+          expect(endpoint.reload.signature_algorithm).to eq 'ed25519'
+        end
       end
 
       it 'should not update when unsupported' do

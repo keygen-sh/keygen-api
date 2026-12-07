@@ -4,7 +4,7 @@ require 'rails_helper'
 require 'spec_helper'
 
 describe LicenseCheckoutService do
-  let(:account) { create(:account) }
+  let(:account) { create(:account, :with_key_pairs) }
   let(:license) { create(:license, account: account) }
 
   it 'should return a valid license file certificate' do
@@ -137,6 +137,30 @@ describe LicenseCheckoutService do
       }
 
       expect { checkout.call }.to raise_error LicenseCheckoutService::InvalidAlgorithmError
+    end
+
+    it 'should raise an error when algorithm is ecdsa-p384 without a key pair' do
+      checkout = -> {
+        LicenseCheckoutService.call(
+          algorithm: 'base64+ecdsa-p384',
+          account: create(:account),
+          license:,
+        )
+      }
+
+      expect { checkout.call }.to raise_error LicenseCheckoutService::InvalidAlgorithmError, /key pair not found/
+    end
+
+    it 'should raise an error when algorithm is ml-dsa-87 without a key pair' do
+      checkout = -> {
+        LicenseCheckoutService.call(
+          algorithm: 'base64+ml-dsa-87',
+          account: create(:account),
+          license:,
+        )
+      }
+
+      expect { checkout.call }.to raise_error LicenseCheckoutService::InvalidAlgorithmError, /key pair not found/
     end
   end
 
@@ -723,7 +747,7 @@ describe LicenseCheckoutService do
   end
 
   context 'when the account signature algorithm is ecdsa-p384' do
-    let(:account) { create(:account, signature_algorithm: 'ecdsa-p384') }
+    let(:account) { create(:account, :with_key_pairs).tap { it.update!(signature_algorithm: 'ecdsa-p384') } }
 
     context 'when the signing scheme is nil' do
       let(:license) { create(:license, account: account) }
@@ -922,7 +946,7 @@ describe LicenseCheckoutService do
   end
 
   context 'when the account signature algorithm is ml-dsa-87' do
-    let(:account) { create(:account, signature_algorithm: 'ml-dsa-87') }
+    let(:account) { create(:account, :with_key_pairs).tap { it.update!(signature_algorithm: 'ml-dsa-87') } }
 
     context 'when the signing scheme is nil' do
       let(:license) { create(:license, account: account) }

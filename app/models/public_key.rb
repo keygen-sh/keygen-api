@@ -16,24 +16,49 @@ class PublicKey
   attribute :algorithm,  :string
   attribute :key,        :string
 
+  validates :algorithm,
+    inclusion: { in: Account::OPT_IN_SIGNATURE_ALGORITHMS.keys, message: 'unsupported algorithm' },
+    on: :create
+
+  # NB(ezekg) opt-in key pairs may not have been generated yet
   def self.all(account)
     account.load_lazy_columns(*COLUMNS.values)
 
-    COLUMNS.keys.map { from(account, it) }
+    COLUMNS.keys.filter_map { from(account, it) }
   end
 
   def self.find(account, algorithm)
-    raise Keygen::Error::NotFoundError.new(model: PublicKey.name, id: algorithm) unless
-      COLUMNS.key?(algorithm)
+    public_key = from(account, algorithm) if COLUMNS.key?(algorithm)
 
-    from(account, algorithm)
+    raise Keygen::Error::NotFoundError.new(model: PublicKey.name, id: algorithm) if
+      public_key.nil?
+
+    public_key
   end
 
   # NB(ezekg) keys are base64 encoded for parity with the legacy account meta
   private_class_method def self.from(account, algorithm)
     key = account.public_send(COLUMNS[algorithm])
+    return if
+      key.nil?
 
     new(account:, algorithm:, key: Base64.strict_encode64(key))
+  end
+
+  # generates the account's key pair for an opt-in algorithm
+  def save
+    return false unless
+      valid?(:create)
+
+    unless account.generate_key_pair(algorithm)
+      errors.add :algorithm, :taken, message: 'already exists'
+
+      return false
+    end
+
+    self.key = Base64.strict_encode64(account.public_send(COLUMNS[algorithm]))
+
+    true
   end
 
   def id         = algorithm

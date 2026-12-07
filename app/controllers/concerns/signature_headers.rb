@@ -41,7 +41,8 @@ module SignatureHeaders
     return if
       current_account.nil?
 
-    accept_signature = request.headers['Keygen-Accept-Signature'].presence || default_accept_signature
+    header           = request.headers['Keygen-Accept-Signature'].presence
+    accept_signature = header || default_accept_signature
     data = parse_accept_signature_header(accept_signature)
 
     raise Keygen::Error::BadRequestError, 'invalid accept-signature header (malformed)' unless
@@ -49,6 +50,11 @@ module SignatureHeaders
 
     raise Keygen::Error::BadRequestError, 'invalid accept-signature header (unsupported algorithm)' unless
       supports_signature_algorithm?(data[:algorithm])
+
+    # NB(ezekg) the account's default algorithm is validated to have a key pair, so we
+    #           only need to check explicitly requested algorithms
+    raise Keygen::Error::BadRequestError, 'invalid accept-signature header (key pair not found)' unless
+      header.nil? || current_account.key_pair?(data[:algorithm])
 
     raise Keygen::Error::BadRequestError, 'invalid accept-signature header (keyid not found)' if
       data[:keyid].present? && data[:keyid] != current_account.id

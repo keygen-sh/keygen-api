@@ -411,7 +411,8 @@ Feature: Show account
     Then the response status should be "200"
 
   Scenario: Admin retrieves their account, accepting an ecdsa-p384 signature algorithm
-    Given I am an admin of account "test1"
+    Given the account "test1" has an "ecdsa-p384" key pair
+    And I am an admin of account "test1"
     And I use an authentication token
     And I send the following headers:
       """
@@ -421,8 +422,27 @@ Feature: Show account
     And the response should contain a valid "ecdsa-p384" signature header for "test1"
     Then the response status should be "200"
 
-  Scenario: Admin retrieves their account, accepting an ml-dsa-87 signature algorithm
+  Scenario: Admin retrieves their account, accepting an ecdsa-p384 signature algorithm (no key pair)
     Given I am an admin of account "test1"
+    And I use an authentication token
+    And I send the following headers:
+      """
+      { "Keygen-Accept-Signature": "algorithm=\"ecdsa-p384\"" }
+      """
+    When I send a GET request to "/accounts/test1"
+    Then the response status should be "400"
+    And the first error should have the following properties:
+      """
+      {
+        "title": "Bad request",
+        "detail": "invalid accept-signature header (key pair not found)"
+      }
+      """
+    And the response headers should not contain "Keygen-Signature"
+
+  Scenario: Admin retrieves their account, accepting an ml-dsa-87 signature algorithm
+    Given the account "test1" has an "ml-dsa-87" key pair
+    And I am an admin of account "test1"
     And I use an authentication token
     And I send the following headers:
       """
@@ -431,6 +451,24 @@ Feature: Show account
     When I send a GET request to "/accounts/test1"
     And the response should contain a valid "ml-dsa-87" signature header for "test1"
     Then the response status should be "200"
+
+  Scenario: Admin retrieves their account, accepting an ml-dsa-87 signature algorithm (no key pair)
+    Given I am an admin of account "test1"
+    And I use an authentication token
+    And I send the following headers:
+      """
+      { "Keygen-Accept-Signature": "algorithm=\"ml-dsa-87\"" }
+      """
+    When I send a GET request to "/accounts/test1"
+    Then the response status should be "400"
+    And the first error should have the following properties:
+      """
+      {
+        "title": "Bad request",
+        "detail": "invalid accept-signature header (key pair not found)"
+      }
+      """
+    And the response headers should not contain "Keygen-Signature"
 
   Scenario: Admin retrieves their account, accepting no signature algorithm (default)
     Given I am an admin of account "test1"
@@ -445,7 +483,8 @@ Feature: Show account
     And the response body should be an "account" with the signatureAlgorithm "ed25519"
 
   Scenario: Admin retrieves their account, accepting no signature algorithm (ecdsa-p384 account)
-    Given the account "test1" has the following attributes:
+    Given the account "test1" has an "ecdsa-p384" key pair
+    And the account "test1" has the following attributes:
       """
       { "signatureAlgorithm": "ecdsa-p384" }
       """
@@ -461,7 +500,8 @@ Feature: Show account
     And the response body should be an "account" with the signatureAlgorithm "ecdsa-p384"
 
   Scenario: Admin retrieves their account, accepting no signature algorithm (ml-dsa-87 account)
-    Given the account "test1" has the following attributes:
+    Given the account "test1" has an "ml-dsa-87" key pair
+    And the account "test1" has the following attributes:
       """
       { "signatureAlgorithm": "ml-dsa-87" }
       """
@@ -477,7 +517,8 @@ Feature: Show account
     And the response body should be an "account" with the signatureAlgorithm "ml-dsa-87"
 
   Scenario: Admin retrieves their account, accepting an ed25519 signature algorithm (ecdsa-p384 account)
-    Given the account "test1" has the following attributes:
+    Given the account "test1" has an "ecdsa-p384" key pair
+    And the account "test1" has the following attributes:
       """
       { "signatureAlgorithm": "ecdsa-p384" }
       """

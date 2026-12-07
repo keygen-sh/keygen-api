@@ -126,6 +126,8 @@ describe Keygen::Exporter do
   end
 
   context 'with keys' do
+    let(:account) { create(:account, :with_key_pairs) }
+
     # FIXME(ezekg) unstub key generation and readers (see support/helpers/stub_helper.rb)
     before do
       Account::PUBLIC_KEY_COLUMNS.each { allow_any_instance_of(Account).to receive(it).and_call_original }

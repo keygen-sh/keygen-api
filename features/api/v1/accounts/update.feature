@@ -273,7 +273,8 @@ Feature: Update account
     And sidekiq should have 0 "request-log" jobs
 
   Scenario: Admin updates their account's signature algorithm to ecdsa-p384
-    Given I am an admin of account "test1"
+    Given the account "test1" has an "ecdsa-p384" key pair
+    And I am an admin of account "test1"
     And the account "test1" has 1 "webhook-endpoint"
     And I use an authentication token
     When I send a PATCH request to "/accounts/test1" with the following:
@@ -300,8 +301,45 @@ Feature: Update account
     And sidekiq should have 1 "event-log" job
     And sidekiq should have 0 "request-log" jobs
 
-  Scenario: Admin updates their account's signature algorithm to ml-dsa-87
+  Scenario: Admin updates their account's signature algorithm to ecdsa-p384 (no key pair)
     Given I am an admin of account "test1"
+    And the account "test1" has 1 "webhook-endpoint"
+    And I use an authentication token
+    When I send a PATCH request to "/accounts/test1" with the following:
+      """
+      {
+        "data": {
+          "type": "accounts",
+          "attributes": {
+            "signatureAlgorithm": "ecdsa-p384"
+          }
+        }
+      }
+      """
+    Then the response status should be "422"
+    And the response body should be an array of 1 error
+    And the first error should have the following properties:
+      """
+      {
+        "title": "Unprocessable resource",
+        "detail": "key pair not found",
+        "code": "SIGNATURE_ALGORITHM_NOT_FOUND",
+        "source": {
+          "pointer": "/data/attributes/signatureAlgorithm"
+        }
+      }
+      """
+    And the account "test1" should have the following attributes:
+      """
+      { "signatureAlgorithm": null }
+      """
+    And sidekiq should have 0 "webhook" jobs
+    And sidekiq should have 0 "event-log" jobs
+    And sidekiq should have 0 "request-log" jobs
+
+  Scenario: Admin updates their account's signature algorithm to ml-dsa-87
+    Given the account "test1" has an "ml-dsa-87" key pair
+    And I am an admin of account "test1"
     And the account "test1" has 1 "webhook-endpoint"
     And I use an authentication token
     When I send a PATCH request to "/accounts/test1" with the following:
@@ -326,6 +364,42 @@ Feature: Update account
       """
     And sidekiq should have 1 "webhook" job
     And sidekiq should have 1 "event-log" job
+    And sidekiq should have 0 "request-log" jobs
+
+  Scenario: Admin updates their account's signature algorithm to ml-dsa-87 (no key pair)
+    Given I am an admin of account "test1"
+    And the account "test1" has 1 "webhook-endpoint"
+    And I use an authentication token
+    When I send a PATCH request to "/accounts/test1" with the following:
+      """
+      {
+        "data": {
+          "type": "accounts",
+          "attributes": {
+            "signatureAlgorithm": "ml-dsa-87"
+          }
+        }
+      }
+      """
+    Then the response status should be "422"
+    And the response body should be an array of 1 error
+    And the first error should have the following properties:
+      """
+      {
+        "title": "Unprocessable resource",
+        "detail": "key pair not found",
+        "code": "SIGNATURE_ALGORITHM_NOT_FOUND",
+        "source": {
+          "pointer": "/data/attributes/signatureAlgorithm"
+        }
+      }
+      """
+    And the account "test1" should have the following attributes:
+      """
+      { "signatureAlgorithm": null }
+      """
+    And sidekiq should have 0 "webhook" jobs
+    And sidekiq should have 0 "event-log" jobs
     And sidekiq should have 0 "request-log" jobs
 
   Scenario: Admin updates their account's signature algorithm to an invalid algorithm
