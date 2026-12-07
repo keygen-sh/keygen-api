@@ -276,14 +276,9 @@ class Account < ApplicationRecord
     raise ArgumentError, "#{algorithm} is not an opt-in signature algorithm" unless
       OPT_IN_SIGNATURE_ALGORITHMS.include?(algorithm)
 
-    column = PublicKey::COLUMNS.fetch(algorithm)
-
-    transaction do
-      # NB(ezekg) lock the row without selecting the (large) keys
-      self.class.unscoped.where(id:).lock.pick(:id)
-
+    with_lock do
       next false if
-        self.class.unscoped.where(id:).where.not(column => nil).exists?
+        key_pair?(algorithm)
 
       case algorithm
       in 'ecdsa-p384' then generate_ecdsa_p384_keys!
