@@ -4,7 +4,6 @@ class PublicKeySerializer < BaseSerializer
   type 'public-keys'
 
   attribute :algorithm
-  attribute :signature_algorithms
   attribute :key
 
   relationship :account do

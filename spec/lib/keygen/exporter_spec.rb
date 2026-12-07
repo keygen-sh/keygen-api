@@ -125,6 +125,36 @@ describe Keygen::Exporter do
     end
   end
 
+  context 'with keys' do
+    # FIXME(ezekg) unstub key generation and readers (see support/helpers/stub_helper.rb)
+    before do
+      Account::PUBLIC_KEY_COLUMNS.each { allow_any_instance_of(Account).to receive(it).and_call_original }
+      Account::PRIVATE_KEY_COLUMNS.each { allow_any_instance_of(Account).to receive(it).and_call_original }
+
+      %i[
+        generate_rsa_keys!
+        generate_ed25519_keys!
+        generate_ecdsa_keys!
+        generate_ecdsa_p384_keys!
+        generate_ml_dsa_keys!
+      ].each do |method|
+        allow_any_instance_of(Account).to receive(method).and_call_original
+      end
+    end
+
+    it 'should export and import lazy keys' do
+      keys   = Account.unscoped.where(id: account_id).pick(*Account::PUBLIC_KEY_COLUMNS, *Account::PRIVATE_KEY_COLUMNS)
+      export = Keygen::Exporter.export(Account.find(account_id), to: StringIO.new)
+
+      account.destroy!
+
+      Keygen::Importer.import(from: export, account_id:)
+
+      expect(keys).to all be_present
+      expect(Account.unscoped.where(id: account_id).pick(*Account::PUBLIC_KEY_COLUMNS, *Account::PRIVATE_KEY_COLUMNS)).to eq keys
+    end
+  end
+
   context 'with stdout' do
     it 'should export' do
       expect { Keygen::Exporter.export(account, to: $stdout) }.to(

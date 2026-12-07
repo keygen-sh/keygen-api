@@ -16,7 +16,7 @@ class AddPublicKeysToAccountMetaMigration < BaseMigration
 
     # NB(ezekg) ecdsa-p384 and ml-dsa-87 keys are new and only available via the
     #           public keys endpoint, so we only include legacy keys here
-    account.load_public_keys(:public_key, :ed25519_public_key, :ecdsa_public_key)
+    account.load_lazy_columns(:public_key, :ed25519_public_key, :ecdsa_public_key)
 
     rsa2048_key = Base64.strict_encode64(account.public_key)
 

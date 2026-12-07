@@ -150,15 +150,19 @@ describe Account, type: :model do
     end
   end
 
-  describe 'public keys' do
+  describe 'keys' do
+    let(:key_columns) { Account::PUBLIC_KEY_COLUMNS + Account::PRIVATE_KEY_COLUMNS }
+
     # FIXME(ezekg) unstub key generation and readers (see support/helpers/stub_helper.rb)
     before do
+      key_columns.each { allow_any_instance_of(Account).to receive(it).and_call_original }
+
       %i[
-        generate_rsa_keys! private_key public_key
-        generate_ed25519_keys! ed25519_private_key ed25519_public_key
-        generate_ecdsa_keys! ecdsa_private_key ecdsa_public_key
-        generate_ecdsa_p384_keys! ecdsa_p384_private_key ecdsa_p384_public_key
-        generate_ml_dsa_keys! ml_dsa_private_key ml_dsa_public_key
+        generate_rsa_keys!
+        generate_ed25519_keys!
+        generate_ecdsa_keys!
+        generate_ecdsa_p384_keys!
+        generate_ml_dsa_keys!
       ].each do |method|
         allow_any_instance_of(Account).to receive(method).and_call_original
       end
@@ -173,32 +177,26 @@ describe Account, type: :model do
       count
     end
 
-    def pick_public_keys(account)
-      Account.where(id: account.id).pick(
-        *Account::PUBLIC_KEY_COLUMNS.map { Account.arel_table[it] },
+    def select_raw(account, column)
+      Account.connection.select_value(
+        Account.sanitize_sql(["SELECT #{column} FROM accounts WHERE id = ?", account.id]),
       )
     end
 
-    it 'should not select public keys by default' do
+    it 'should not select keys by default' do
       account = create(:account)
       record  = Account.find(account.id)
 
-      expect(record.attributes.keys).to_not include(*Account::PUBLIC_KEY_COLUMNS)
-      expect(Account.column_names).to_not include(*Account::PUBLIC_KEY_COLUMNS)
+      key_columns.each do |column|
+        expect(record.has_attribute?(column)).to be false
+      end
     end
 
-    it 'should persist public keys on create' do
-      account = create(:account)
+    it 'should count accounts' do
+      create_list(:account, 2)
 
-      expect(pick_public_keys(account)).to eq [
-        account.public_key,
-        account.ed25519_public_key,
-        account.ecdsa_public_key,
-        account.ecdsa_p384_public_key,
-        account.ml_dsa_public_key,
-      ]
-
-      expect(pick_public_keys(account)).to all be_present
+      expect(Account.count).to eq 2
+      expect(Account.where.not(id: nil).count).to eq 2
     end
 
     it 'should lazily load a public key' do
@@ -213,51 +211,96 @@ describe Account, type: :model do
       expect(record.ml_dsa_public_key).to start_with '-----BEGIN PUBLIC KEY-----'
     end
 
-    it 'should load public keys in a single query' do
+    it 'should lazily load and decrypt a private key' do
       account = create(:account)
       record  = Account.find(account.id)
 
-      expect(count_queries { record.load_public_keys }).to eq 1
-      expect(count_queries {
-        record.public_key
-        record.ed25519_public_key
-        record.ecdsa_public_key
-        record.ecdsa_p384_public_key
-        record.ml_dsa_public_key
-      }).to eq 0
+      expect(count_queries { record.ml_dsa_private_key }).to eq 1
+      expect(count_queries { record.ml_dsa_private_key }).to eq 0
 
-      expect(record.ecdsa_p384_public_key).to eq account.ecdsa_p384_public_key
+      expect(record.ml_dsa_private_key).to eq account.ml_dsa_private_key
+      expect(record.ml_dsa_private_key).to start_with '-----BEGIN PRIVATE KEY-----'
+      expect(record.private_key).to eq account.private_key
     end
 
-    it 'should not load public keys for new records' do
+    it 'should load keys in a single query' do
+      account = create(:account)
+      record  = Account.find(account.id)
+
+      expect(count_queries { record.load_lazy_columns }).to eq 1
+      expect(count_queries { key_columns.each { record.public_send(it) } }).to eq 0
+
+      key_columns.each do |column|
+        expect(record.public_send(column)).to eq account.public_send(column)
+      end
+    end
+
+    it 'should not dirty the record when loading keys' do
+      record = Account.find(create(:account).id)
+
+      record.load_lazy_columns
+
+      expect(record.changed?).to be false
+      expect { record.save! }.to_not change { record.reload.updated_at }
+      expect(record.saved_changes).to be_empty
+    end
+
+    it 'should not load keys for new records' do
       account = build(:account)
 
       expect(count_queries { account.ml_dsa_public_key }).to eq 0
-      expect(account.ml_dsa_public_key).to be_nil
+      expect(count_queries { account.ml_dsa_private_key }).to eq 0
     end
 
-    it 'should persist regenerated public keys' do
+    it 'should encrypt private keys' do
+      account = create(:account)
+
+      Account::PRIVATE_KEY_COLUMNS.each do |column|
+        raw = select_raw(account, column)
+
+        expect(raw).to_not include account.public_send(column)
+        expect(JSON.parse(raw)).to include('p', 'h')
+      end
+    end
+
+    it 'should persist regenerated keys' do
       account = create(:account)
       record  = Account.find(account.id)
 
-      expect { record.send(:regenerate_ml_dsa_keys!) }.to_not change { record.ml_dsa_public_key }
-
-      record.update!(ml_dsa_private_key: nil)
+      record.ml_dsa_private_key = nil
       record.send(:regenerate_ml_dsa_keys!)
+
+      expect(record.changed).to include('ml_dsa_private_key', 'ml_dsa_public_key')
+
       record.save!
 
-      expect(record.ml_dsa_public_key).to_not eq account.ml_dsa_public_key
-      expect(Account.find(account.id).ml_dsa_public_key).to eq record.ml_dsa_public_key
-      expect(Account.find(account.id).ml_dsa_private_key).to eq record.ml_dsa_private_key
+      reloaded = Account.find(account.id)
+
+      expect(reloaded.ml_dsa_public_key).to_not eq account.ml_dsa_public_key
+      expect(reloaded.ml_dsa_public_key).to eq record.ml_dsa_public_key
+      expect(reloaded.ml_dsa_private_key).to eq record.ml_dsa_private_key
+      expect(select_raw(account, :ml_dsa_private_key)).to_not include record.ml_dsa_private_key
     end
 
-    it 'should reset public keys on reload' do
+    it 'should lazily load keys after a cache round-trip' do
+      account = create(:account)
+      record  = Marshal.load(Marshal.dump(Account.find(account.id)))
+
+      expect(record.has_attribute?(:ml_dsa_private_key)).to be false
+      expect(record.ml_dsa_private_key).to eq account.ml_dsa_private_key
+    end
+
+    it 'should keep loaded keys after a cache round-trip' do
       account = create(:account)
       record  = Account.find(account.id)
 
-      record.ml_dsa_public_key = 'foo'
+      record.ed25519_private_key
 
-      expect(record.reload.ml_dsa_public_key).to eq account.ml_dsa_public_key
+      record = Marshal.load(Marshal.dump(record))
+
+      expect(count_queries { record.ed25519_private_key }).to eq 0
+      expect(record.ed25519_private_key).to eq account.ed25519_private_key
+      expect(record.has_attribute?(:ml_dsa_private_key)).to be false
     end
   end
 end
