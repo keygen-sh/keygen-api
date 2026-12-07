@@ -8,7 +8,12 @@ module Accounts
         strict: false,
       )
 
-      allow!
+      case bearer
+      in role: Role(:admin | :developer | :read_only)
+        allow!
+      else
+        deny!
+      end
     end
 
     def show?
@@ -17,7 +22,12 @@ module Accounts
         strict: false,
       )
 
-      allow!
+      case bearer
+      in role: Role(:admin | :developer | :read_only)
+        allow!
+      else
+        deny!
+      end
     end
 
     def create?
