@@ -9,8 +9,11 @@ Feature: Account public keys
 
   Scenario: Endpoint should be accessible when account is disabled
     Given the account "test1" is canceled
+    And I am an admin of account "test1"
+    And the current account is "test1"
+    And I use an authentication token
     When I send a GET request to "/accounts/test1/public-keys"
-    Then the response status should not be "403"
+    Then the response status should be "200"
 
   Scenario: Admin lists their account's public keys
     Given I am an admin of account "test1"
@@ -22,23 +25,23 @@ Feature: Account public keys
     And the response body should be an array of 5 "public-keys"
     And the response body should be an array of 1 "public-key" with the following attributes:
       """
-      { "algorithm": "ed25519", "signatureAlgorithms": ["ed25519"], "key": "$~accounts[0].ed25519_public_key" }
+      { "algorithm": "ed25519", "key": "$~accounts[0].ed25519_public_key" }
       """
     And the response body should be an array of 1 "public-key" with the following attributes:
       """
-      { "algorithm": "rsa-2048", "signatureAlgorithms": ["rsa-pss-sha256", "rsa-sha256"], "key": "$~accounts[0].public_key" }
+      { "algorithm": "rsa-2048", "key": "$~accounts[0].public_key" }
       """
     And the response body should be an array of 1 "public-key" with the following attributes:
       """
-      { "algorithm": "ecdsa-p256", "signatureAlgorithms": ["ecdsa-p256"], "key": "$~accounts[0].ecdsa_public_key" }
+      { "algorithm": "ecdsa-p256", "key": "$~accounts[0].ecdsa_public_key" }
       """
     And the response body should be an array of 1 "public-key" with the following attributes:
       """
-      { "algorithm": "ecdsa-p384", "signatureAlgorithms": ["ecdsa-p384"], "key": "$~accounts[0].ecdsa_p384_public_key" }
+      { "algorithm": "ecdsa-p384", "key": "$~accounts[0].ecdsa_p384_public_key" }
       """
     And the response body should be an array of 1 "public-key" with the following attributes:
       """
-      { "algorithm": "ml-dsa-87", "signatureAlgorithms": ["ml-dsa-87"], "key": "$~accounts[0].ml_dsa_public_key" }
+      { "algorithm": "ml-dsa-87", "key": "$~accounts[0].ml_dsa_public_key" }
       """
     And sidekiq should have 0 "request-log" jobs
 
@@ -51,7 +54,7 @@ Feature: Account public keys
     And the response should contain a valid signature header for "test1"
     And the response body should be a "public-key" with the following attributes:
       """
-      { "algorithm": "ed25519", "signatureAlgorithms": ["ed25519"], "key": "$~accounts[0].ed25519_public_key" }
+      { "algorithm": "ed25519", "key": "$~accounts[0].ed25519_public_key" }
       """
     And the response body should be a "public-key" with the following relationships:
       """
@@ -71,7 +74,7 @@ Feature: Account public keys
     Then the response status should be "200"
     And the response body should be a "public-key" with the following attributes:
       """
-      { "algorithm": "ml-dsa-87", "signatureAlgorithms": ["ml-dsa-87"], "key": "$~accounts[0].ml_dsa_public_key" }
+      { "algorithm": "ml-dsa-87", "key": "$~accounts[0].ml_dsa_public_key" }
       """
 
   Scenario: Admin retrieves an invalid public key

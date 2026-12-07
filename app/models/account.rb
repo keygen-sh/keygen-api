@@ -6,6 +6,7 @@ class Account < ApplicationRecord
   include Welcomeable, Slackable
   include Limitable
   include Orderable
+  include LazyColumns
   include Dirtyable
   include Pageable
   include Billable
@@ -86,8 +87,8 @@ class Account < ApplicationRecord
     ml-dsa-87
   ].freeze
 
-  # NB(ezekg) public keys are not selected by default since they can be large, e.g.
-  #           ml-dsa-87 public keys, and they're rarely needed
+  # NB(ezekg) keys are not selected by default since they can be large, e.g. ml-dsa-87
+  #           keys, and most requests use at most one of them
   PUBLIC_KEY_COLUMNS = %w[
     public_key
     ed25519_public_key
@@ -96,7 +97,15 @@ class Account < ApplicationRecord
     ml_dsa_public_key
   ].freeze
 
-  self.ignored_columns += PUBLIC_KEY_COLUMNS
+  PRIVATE_KEY_COLUMNS = %w[
+    private_key
+    ed25519_private_key
+    ecdsa_private_key
+    ecdsa_p384_private_key
+    ml_dsa_private_key
+  ].freeze
+
+  lazy_columns *PUBLIC_KEY_COLUMNS, *PRIVATE_KEY_COLUMNS
 
   encrypts :ecdsa_p384_private_key
   encrypts :ecdsa_private_key
@@ -120,9 +129,6 @@ class Account < ApplicationRecord
   before_create :generate_ecdsa_keys!
   before_create :generate_ecdsa_p384_keys!
   before_create :generate_ml_dsa_keys!
-
-  after_save :write_public_keys!,
-    if: :public_keys_changed?
 
   after_commit :clear_cache!,
     on: %i[update destroy]
@@ -244,62 +250,8 @@ class Account < ApplicationRecord
     signature_algorithm.presence || DEFAULT_SIGNATURE_ALGORITHM
   end
 
-  # TODO(ezekg) Temp attributes for backwards compat during DSA/ECDSA deploy
-  def private_key
-    attrs = attributes
-
-    case
-    when attrs.key?("rsa_private_key")
-      attrs["rsa_private_key"]
-    when attrs.key?("private_key")
-      attrs["private_key"]
-    end
-  end
-
-  def private_key=(value)
-    attrs = attributes
-
-    case
-    when attrs.key?("rsa_private_key")
-      write_attribute :rsa_private_key, value
-    when attrs.key?("private_key")
-      write_attribute :private_key, value
-    end
-  end
-
-  # NB(ezekg) public keys are read lazily, one column at a time unless loaded in bulk
-  #           via load_public_keys, and written after save (see above)
-  PUBLIC_KEY_COLUMNS.each do |column|
-    define_method(column) { read_public_key(column) }
-    define_method(:"#{column}=") { write_public_key(column, it) }
-  end
-
-  # loads the given public keys (or all of them) in a single query
-  def load_public_keys(*columns)
-    columns = columns.presence&.map(&:to_s) || PUBLIC_KEY_COLUMNS
-    missing = columns - public_keys_cache.keys
-
-    return self if
-      missing.empty? || new_record?
-
-    values = self.class.unscoped.where(id:).pick(*missing.map { self.class.arel_table[it] })
-    values = [values] if missing.one?
-
-    public_keys_cache.merge!(missing.zip(values.to_a).to_h)
-
-    self
-  end
-
-  def reload(...)
-    @public_keys_cache   = nil
-    @public_keys_changes = nil
-
-    super
-  end
-
-  # NB(ezekg) bump the revision whenever the cached shape of an account changes, e.g. when
-  #           ignoring columns, so that a rolling deploy doesn't share incompatible
-  #           marshaled accounts between old and new processes
+  # NB(ezekg) keys are no longer marshaled, so old processes must not read new accounts
+  #           from the cache during a rolling deploy (and vice versa)
   CACHE_KEY_REVISION = 'r2'
 
   def self.cache_key(id)
@@ -422,30 +374,6 @@ class Account < ApplicationRecord
   end
 
   private
-
-  def public_keys_cache   = @public_keys_cache   ||= {}
-  def public_keys_changes = @public_keys_changes ||= Set.new
-  def public_keys_changed? = public_keys_changes.any?
-
-  def read_public_key(column)
-    load_public_keys(column) unless
-      public_keys_cache.key?(column)
-
-    public_keys_cache[column]
-  end
-
-  def write_public_key(column, value)
-    public_keys_cache[column] = value
-    public_keys_changes << column
-  end
-
-  def write_public_keys!
-    self.class.unscoped.where(id:).update_all(
-      public_keys_changes.index_with { public_keys_cache[it] },
-    )
-
-    public_keys_changes.clear
-  end
 
   def set_founding_nested_users_to_admins!
     users.each do |user|
