@@ -39,8 +39,8 @@ env:
 jobs:
   ce:
     runs-on: depot-ubuntu-latest-16
-    # NOTE(ezekg) we require openssl >= 3.5 for ml-dsa, which the runner's ruby isn't
-    #             built against, so we run inside of a container that has it
+    # NOTE(ezekg) ml-dsa requires openssl >= 3.5, which the runner's ruby isn't built
+    #             against, so we run inside of a container that has it
     container: ruby:3.4.13
     services:
       postgres:
@@ -81,8 +81,8 @@ jobs:
           test-runner: ${{matrix.TEST_RUNNER}}
   ee:
     runs-on: depot-ubuntu-latest-16
-    # NOTE(ezekg) we require openssl >= 3.5 for ml-dsa, which the runner's ruby isn't
-    #             built against, so we run inside of a container that has it
+    # NOTE(ezekg) ml-dsa requires openssl >= 3.5, which the runner's ruby isn't built
+    #             against, so we run inside of a container that has it
     container: ruby:3.4.13
     services:
       postgres:

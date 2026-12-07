@@ -526,6 +526,7 @@ class Account < ApplicationRecord
   end
   alias_method :regenerate_ecdsa_p384_keys!, :generate_ecdsa_p384_keys!
 
+  # NB(ezekg) ml-dsa requires openssl >= 3.5, so this raises on older versions
   def generate_ml_dsa_keys!
     key = if ml_dsa_private_key.nil?
             OpenSSL::PKey.generate_key('ML-DSA-87')
