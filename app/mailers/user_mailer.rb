@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 class UserMailer < ApplicationMailer
-  default from: "Keygen <noreply@keygen.sh>"
+  default from: "Keygen <#{DEFAULT_FROM_EMAIL}>"
   default precedence: 'urgent'
 
   layout "user_mailer"
