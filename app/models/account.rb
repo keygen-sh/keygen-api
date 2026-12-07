@@ -107,6 +107,14 @@ class Account < ApplicationRecord
 
   lazy_columns *PUBLIC_KEY_COLUMNS, *PRIVATE_KEY_COLUMNS
 
+  # NB(ezekg) lazy columns aren't loaded by default so we export them explicitly
+  exports -> attrs {
+    columns = [*PUBLIC_KEY_COLUMNS, *PRIVATE_KEY_COLUMNS]
+    values  = unscoped.where(id: attrs[:id]).pick(*columns)
+
+    attrs.merge(columns.map(&:to_sym).zip(Array(values)).to_h)
+  }
+
   encrypts :ecdsa_p384_private_key
   encrypts :ecdsa_private_key
   encrypts :ml_dsa_private_key
