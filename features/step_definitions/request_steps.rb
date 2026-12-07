@@ -5,7 +5,7 @@ World Rack::Test::Methods
 Before do
   # NB(ezekg) opt-in algorithms are excluded since accounts don't have their key pairs
   #           by default, i.e. they're tested explicitly instead
-  algorithms = %w[ed25519 rsa-pss-sha256 rsa-sha256 ecdsa-p256]
+  algorithms = SIGNATURE_ALGORITHMS - OPT_IN_SIGNATURE_ALGORITHMS
 
   # Random accept signature
   header 'Keygen-Accept-Signature', %(algorithm="#{algorithms.sample}") if
@@ -1021,7 +1021,7 @@ Then /^the response should contain a valid(?: "([^\"]+)")? signature header for 
     if expected_algorithm.present?
       expect(algorithm).to eq expected_algorithm
     else
-      expect(algorithm).to satisfy { |v| %w[ed25519 rsa-pss-sha256 rsa-sha256 ecdsa-p256 ecdsa-p384 ml-dsa-87].include?(v) }
+      expect(algorithm).to satisfy { |v| SIGNATURE_ALGORITHMS.include?(v) }
     end
 
     expect(keyid).to eq account.id

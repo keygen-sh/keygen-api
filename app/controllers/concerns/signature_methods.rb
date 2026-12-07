@@ -3,10 +3,8 @@
 module SignatureMethods
   extend ActiveSupport::Concern
 
-  SUPPORTED_SIGNATURE_ALGORITHMS = %w[ed25519 rsa-pss-sha256 rsa-sha256 ecdsa-p256 ecdsa-p384 ml-dsa-87].freeze
-  CNSA_SIGNATURE_ALGORITHMS      = %w[ecdsa-p384 ml-dsa-87].freeze
-  DEFAULT_SIGNATURE_ALGORITHM    = 'ed25519'.freeze
-  ACCEPT_SIGNATURE_RE            =
+  CNSA_SIGNATURE_ALGORITHMS = %w[ecdsa-p384 ml-dsa-87].freeze
+  ACCEPT_SIGNATURE_RE       =
     %r{
       \A
       (keyid="(?<keyid>[^"]+)")?
@@ -99,7 +97,7 @@ module SignatureMethods
   end
 
   def supports_signature_algorithm?(algorithm)
-    SUPPORTED_SIGNATURE_ALGORITHMS.include?(algorithm.to_s.downcase)
+    SIGNATURE_ALGORITHMS.include?(algorithm.to_s.downcase)
   end
 
   def sign_with_ed25519(key:, data:)

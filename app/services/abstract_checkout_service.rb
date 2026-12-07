@@ -7,18 +7,9 @@ class AbstractCheckoutService < BaseService
 
   DEFAULT_ENCRYPTION_ALGORITHM = 'aes-256-gcm'.freeze
   DEFAULT_ENCODING_ALGORITHM   = 'base64'.freeze
-  DEFAULT_SIGNING_ALGORITHM    = 'ed25519'.freeze
 
   ENCRYPTION_ALGORITHMS = %w[aes-256-gcm].freeze
   ENCODING_ALGORITHMS   = %w[base64].freeze
-  SIGNING_ALGORITHMS    = %w[
-    ed25519
-    rsa-pss-sha256
-    rsa-sha256
-    ecdsa-p256
-    ecdsa-p384
-    ml-dsa-87
-  ].freeze
 
   def initialize(account:, encrypt: false, sign: true, algorithm: nil, ttl: 1.month, include: [], api_version: nil)
     raise InvalidAccountError, 'account must be present' unless
@@ -42,7 +33,7 @@ class AbstractCheckoutService < BaseService
       encoding_algorithm.in?(ENCODING_ALGORITHMS)
 
     raise InvalidAlgorithmError, 'invalid signing algorithm' unless
-      signing_algorithm.in?(SIGNING_ALGORITHMS)
+      signing_algorithm.in?(SIGNATURE_ALGORITHMS)
 
     raise InvalidAlgorithmError, 'invalid signing algorithm (key pair not found)' unless
       account.key_pair?(signing_algorithm)
