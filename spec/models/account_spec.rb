@@ -267,7 +267,7 @@ describe Account, type: :model do
         expect(record.key_pair?(algorithm)).to be true
         expect(record.changed?).to be false
 
-        Account::OPT_IN_SIGNATURE_ALGORITHMS.except(algorithm).each_key do |other|
+        (OPT_IN_SIGNATURE_ALGORITHMS - [algorithm]).each do |other|
           expect(record.key_pair?(other)).to be false
         end
       end
@@ -277,7 +277,7 @@ describe Account, type: :model do
         account.generate_key_pair(algorithm)
 
         record = Account.find(account.id)
-        column = Account::OPT_IN_SIGNATURE_ALGORITHMS[algorithm]
+        column = PublicKey::COLUMNS[algorithm]
         key    = select_raw(account, column)
 
         expect(record.generate_key_pair(algorithm)).to be false
@@ -290,7 +290,7 @@ describe Account, type: :model do
     it 'should not generate a legacy key pair' do
       account = create(:account)
 
-      expect { account.generate_key_pair('ed25519') }.to raise_error KeyError
+      expect { account.generate_key_pair('ed25519') }.to raise_error ArgumentError
     end
 
     it 'should count accounts' do

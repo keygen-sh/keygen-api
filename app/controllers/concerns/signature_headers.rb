@@ -6,7 +6,7 @@ module SignatureHeaders
   include CurrentAccountScope
   include SignatureMethods
 
-  DEFAULT_ACCEPT_SIGNATURE = %(algorithm="#{SignatureMethods::DEFAULT_SIGNATURE_ALGORITHM}").freeze
+  DEFAULT_ACCEPT_SIGNATURE = %(algorithm="#{DEFAULT_SIGNATURE_ALGORITHM}").freeze
   LEGACY_SIGNATURE_UNTIL   =
     if Rails.env.production?
       Time.parse('2021-06-11T00:00:00.000Z').freeze
@@ -111,7 +111,7 @@ module SignatureHeaders
   def default_accept_signature
     algorithm = current_account&.default_signature_algorithm
     return DEFAULT_ACCEPT_SIGNATURE if
-      algorithm.nil? || algorithm == SignatureMethods::DEFAULT_SIGNATURE_ALGORITHM
+      algorithm.nil? || algorithm == DEFAULT_SIGNATURE_ALGORITHM
 
     %(algorithm="#{algorithm}")
   end

@@ -77,7 +77,7 @@ Given /^the account "([^\"]*)" has an? "([^\"]*)" key pair$/ do |id, algorithm|
   expect(account.generate_key_pair(algorithm)).to be true
 
   @key_pairs ||= {}
-  @key_pairs[[account.id, algorithm]] = account.public_send(Account::OPT_IN_SIGNATURE_ALGORITHMS[algorithm])
+  @key_pairs[[account.id, algorithm]] = account.public_send(PublicKey::COLUMNS[algorithm])
 end
 
 Then /^the account "([^\"]*)" should( not)? have an? "([^\"]*)" key pair$/ do |id, negate, algorithm|
@@ -88,7 +88,7 @@ end
 
 Then /^the account "([^\"]*)" should have the same "([^\"]*)" key pair$/ do |id, algorithm|
   account = FindByAliasService.call(Account, id:, aliases: :slug)
-  key     = account.public_send(Account::OPT_IN_SIGNATURE_ALGORITHMS[algorithm])
+  key     = account.public_send(PublicKey::COLUMNS[algorithm])
 
   expect(key).to be_present
   expect(key).to eq @key_pairs.fetch([account.id, algorithm])

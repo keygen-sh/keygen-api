@@ -17,7 +17,7 @@ class PublicKey
   attribute :key,        :string
 
   validates :algorithm,
-    inclusion: { in: Account::OPT_IN_SIGNATURE_ALGORITHMS.keys, message: 'unsupported algorithm' },
+    inclusion: { in: OPT_IN_SIGNATURE_ALGORITHMS, message: 'unsupported algorithm' },
     on: :create
 
   # NB(ezekg) opt-in key pairs may not have been generated yet

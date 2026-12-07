@@ -25,10 +25,10 @@ class WebhookEndpoint < ApplicationRecord
   validates :subscriptions, length: { minimum: 1, message: 'must have at least 1 webhook event subscription' }
   validates :url, url: { protocols: %w[https] }, length: { maximum: 4.kilobytes }, presence: true
   validates :signature_algorithm,
-    inclusion: { in: %w[ed25519 rsa-pss-sha256 rsa-sha256 ecdsa-p256 ecdsa-p384 ml-dsa-87], message: 'unsupported signature algorithm' },
+    inclusion: { in: SIGNATURE_ALGORITHMS, message: 'unsupported signature algorithm' },
     allow_nil: true
 
-  validate if: -> { signature_algorithm_changed? && Account::OPT_IN_SIGNATURE_ALGORITHMS.key?(signature_algorithm) && account.present? } do
+  validate if: -> { signature_algorithm_changed? && OPT_IN_SIGNATURE_ALGORITHMS.include?(signature_algorithm) && account.present? } do
     errors.add :signature_algorithm, :not_found, message: 'key pair not found' unless
       account.key_pair?(signature_algorithm)
   end

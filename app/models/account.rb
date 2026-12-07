@@ -11,6 +11,28 @@ class Account < ApplicationRecord
   include Pageable
   include Billable
 
+  # NB(ezekg) keys are not selected by default since they can be large, e.g. ml-dsa-87
+  #           keys, and most requests use at most one of them
+  PUBLIC_KEY_COLUMNS = %w[
+    public_key
+    ed25519_public_key
+    ecdsa_public_key
+    ecdsa_p384_public_key
+    ml_dsa_public_key
+  ].freeze
+
+  PRIVATE_KEY_COLUMNS = %w[
+    private_key
+    ed25519_private_key
+    ecdsa_private_key
+    ecdsa_p384_private_key
+    ml_dsa_private_key
+  ].freeze
+
+  # NB(ezekg) keys are no longer marshaled, so old processes must not read new accounts
+  #           from the cache during a rolling deploy (and vice versa)
+  CACHE_KEY_REVISION = 'r2'
+
   belongs_to :plan, optional: true, null_object: NullPlan.name
   has_one :billing, null_object: NullBilling.name
   has_many :settings, class_name: 'AccountSetting' do
@@ -76,42 +98,6 @@ class Account < ApplicationRecord
   accepts_nested_attributes_for :plan
   tracks_nested_attributes_for :plan
 
-  encrypts :ed25519_private_key
-  DEFAULT_SIGNATURE_ALGORITHM = 'ed25519'
-  SIGNATURE_ALGORITHMS       = %w[
-    ed25519
-    rsa-pss-sha256
-    rsa-sha256
-    ecdsa-p256
-    ecdsa-p384
-    ml-dsa-87
-  ].freeze
-
-  # NB(ezekg) newer algorithms are opt-in, i.e. their key pairs are only generated on
-  #           request rather than for every account, since most will never use them
-  OPT_IN_SIGNATURE_ALGORITHMS = {
-    'ecdsa-p384' => 'ecdsa_p384_public_key',
-    'ml-dsa-87'  => 'ml_dsa_public_key',
-  }.freeze
-
-  # NB(ezekg) keys are not selected by default since they can be large, e.g. ml-dsa-87
-  #           keys, and most requests use at most one of them
-  PUBLIC_KEY_COLUMNS = %w[
-    public_key
-    ed25519_public_key
-    ecdsa_public_key
-    ecdsa_p384_public_key
-    ml_dsa_public_key
-  ].freeze
-
-  PRIVATE_KEY_COLUMNS = %w[
-    private_key
-    ed25519_private_key
-    ecdsa_private_key
-    ecdsa_p384_private_key
-    ml_dsa_private_key
-  ].freeze
-
   lazy_columns *PUBLIC_KEY_COLUMNS, *PRIVATE_KEY_COLUMNS
 
   # NB(ezekg) lazy columns aren't loaded by default so we export them explicitly
@@ -122,10 +108,11 @@ class Account < ApplicationRecord
     attrs.merge(columns.map(&:to_sym).zip(Array(values)).to_h)
   }
 
-  encrypts :ecdsa_p384_private_key
-  encrypts :ecdsa_private_key
-  encrypts :ml_dsa_private_key
   encrypts :private_key
+  encrypts :ed25519_private_key
+  encrypts :ecdsa_private_key
+  encrypts :ecdsa_p384_private_key
+  encrypts :ml_dsa_private_key
   encrypts :secret_key
 
   before_validation :set_founding_nested_users_to_admins!,
@@ -177,7 +164,7 @@ class Account < ApplicationRecord
       in: SIGNATURE_ALGORITHMS,
     }
 
-  validate if: -> { signature_algorithm_changed? && OPT_IN_SIGNATURE_ALGORITHMS.key?(signature_algorithm) } do
+  validate if: -> { signature_algorithm_changed? && OPT_IN_SIGNATURE_ALGORITHMS.include?(signature_algorithm) } do
     errors.add :signature_algorithm, :not_found, message: 'key pair not found' unless
       key_pair?(signature_algorithm)
   end
@@ -272,9 +259,10 @@ class Account < ApplicationRecord
   # whether or not an opt-in key pair has been generated, without loading the key
   def key_pair?(algorithm)
     algorithm = algorithm.to_s.downcase
-    column    = OPT_IN_SIGNATURE_ALGORITHMS[algorithm]
-    return SIGNATURE_ALGORITHMS.include?(algorithm) if
-      column.nil?
+    return SIGNATURE_ALGORITHMS.include?(algorithm) unless
+      OPT_IN_SIGNATURE_ALGORITHMS.include?(algorithm)
+
+    column = PublicKey::COLUMNS.fetch(algorithm)
 
     return attribute_present?(column) if
       has_attribute?(column)
@@ -285,7 +273,10 @@ class Account < ApplicationRecord
   # generates an opt-in key pair, returning false when one already exists since an
   # existing key pair must never be replaced, i.e. it'd invalidate its signatures
   def generate_key_pair(algorithm)
-    column = OPT_IN_SIGNATURE_ALGORITHMS.fetch(algorithm)
+    raise ArgumentError, "#{algorithm} is not an opt-in signature algorithm" unless
+      OPT_IN_SIGNATURE_ALGORITHMS.include?(algorithm)
+
+    column = PublicKey::COLUMNS.fetch(algorithm)
 
     transaction do
       # NB(ezekg) lock the row without selecting the (large) keys
@@ -300,10 +291,6 @@ class Account < ApplicationRecord
       save!
     end
   end
-
-  # NB(ezekg) keys are no longer marshaled, so old processes must not read new accounts
-  #           from the cache during a rolling deploy (and vice versa)
-  CACHE_KEY_REVISION = 'r2'
 
   def self.cache_key(id)
     [:accounts, id, CACHE_KEY_VERSION, CACHE_KEY_REVISION].join ":"
