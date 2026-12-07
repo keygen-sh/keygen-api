@@ -30,6 +30,29 @@ Feature: Update account
       """
     Then the response status should be "200"
     And the response body should be an "account" with the name "Company Name"
+    And the response body should be an "account" with no meta
+    And sidekiq should have 1 "webhook" job
+    And sidekiq should have 1 "event-log" job
+    And sidekiq should have 0 "request-log" jobs
+
+  Scenario: Admin updates their account (v1.8)
+    Given I am an admin of account "test1"
+    And I use an authentication token
+    And I use API version "1.8"
+    When I send a PATCH request to "/accounts/test1" with the following:
+      """
+      {
+        "data": {
+          "type": "accounts",
+          "id": "$accounts[0].id",
+          "attributes": {
+            "name": "Company Name"
+          }
+        }
+      }
+      """
+    Then the response status should be "200"
+    And the response body should be an "account" with the name "Company Name"
     And the response body should be an "account" with the following meta:
       """
       {
@@ -37,15 +60,10 @@ Feature: Update account
         "keys": {
           "ed25519": "$~accounts[0].ed25519_public_key",
           "rsa2048": "$~accounts[0].public_key",
-          "ecdsa": "$~accounts[0].ecdsa_public_key",
-          "ecdsaP384": "$~accounts[0].ecdsa_p384_public_key",
-          "mlDsa87": "$~accounts[0].ml_dsa_public_key"
+          "ecdsa": "$~accounts[0].ecdsa_public_key"
         }
       }
       """
-    And sidekiq should have 1 "webhook" job
-    And sidekiq should have 1 "event-log" job
-    And sidekiq should have 0 "request-log" jobs
 
   @ee
   Scenario: Isolated admin updates their account

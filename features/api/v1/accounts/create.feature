@@ -47,19 +47,7 @@ Feature: Create account
     And the response headers should not contain "Set-Cookie"
     And the response body should be an "account" with the name "Google"
     And the response body should be an "account" with the slug "google"
-    And the response body should be an "account" with the following meta:
-      """
-      {
-        "publicKey": "$~accounts[0].public_key",
-        "keys": {
-          "ed25519": "$~accounts[0].ed25519_public_key",
-          "rsa2048": "$~accounts[0].public_key",
-          "ecdsa": "$~accounts[0].ecdsa_public_key",
-          "ecdsaP384": "$~accounts[0].ecdsa_p384_public_key",
-          "mlDsa87": "$~accounts[0].ml_dsa_public_key"
-        }
-      }
-      """
+    And the response body should be an "account" with no meta
     And the account should receive a "prompt-for-first-impression" email
     And sidekiq should have 1 "initialize-billing" job
     And sidekiq should have 0 "request-log" jobs
@@ -152,19 +140,7 @@ Feature: Create account
     Then the response status should be "201"
     And the response body should be an "account" with the name "Google"
     And the response body should be an "account" with the slug "google"
-    And the response body should be an "account" with the following meta:
-      """
-      {
-        "publicKey": "$~accounts[0].public_key",
-        "keys": {
-          "ed25519": "$~accounts[0].ed25519_public_key",
-          "rsa2048": "$~accounts[0].public_key",
-          "ecdsa": "$~accounts[0].ecdsa_public_key",
-          "ecdsaP384": "$~accounts[0].ecdsa_p384_public_key",
-          "mlDsa87": "$~accounts[0].ml_dsa_public_key"
-        }
-      }
-      """
+    And the response body should be an "account" with no meta
     And the account should receive a "prompt-for-first-impression" email
     And sidekiq should have 1 "initialize-billing" job
     And sidekiq should have 0 "request-log" jobs
@@ -199,11 +175,11 @@ Feature: Create account
     Then the response status should be "201"
     And the response should contain the following headers:
       """
-      { "Keygen-Version": "1.8" }
+      { "Keygen-Version": "1.9" }
       """
     And the response body should be an "account" with the following attributes:
       """
-      { "apiVersion": "1.8" }
+      { "apiVersion": "1.9" }
       """
 
   Scenario: Anonymous creates an account (specific API version)
@@ -244,6 +220,65 @@ Feature: Create account
     And the response body should be an "account" with the following attributes:
       """
       { "apiVersion": "1.5" }
+      """
+    And the response body should be an "account" with the following meta:
+      """
+      {
+        "publicKey": "$~accounts[0].public_key",
+        "keys": {
+          "ed25519": "$~accounts[0].ed25519_public_key",
+          "rsa2048": "$~accounts[0].public_key",
+          "ecdsa": "$~accounts[0].ecdsa_public_key"
+        }
+      }
+      """
+
+  Scenario: Anonymous creates an account (v1.8)
+    Given I use API version "1.8"
+    When I send a POST request to "/accounts" with the following:
+      """
+      {
+        "data": {
+          "type": "accounts",
+          "attributes": {
+            "name": "Version 1.8",
+            "slug": "v1x8"
+          },
+          "relationships": {
+            "plan": {
+              "data": { "type": "plans", "id": "$plan[0]" }
+            },
+            "admins": {
+              "data": [
+                {
+                  "type": "user",
+                  "attributes": { "firstName": "John", "lastName": "Doe", "email": "john.doe@keygen.example", "password": "secret" }
+                }
+              ]
+            }
+          }
+        }
+      }
+      """
+    Then the response status should be "201"
+    And the response should contain the following headers:
+      """
+      { "Keygen-Version": "1.8" }
+      """
+    And the response body should be an "account" with the following attributes:
+      """
+      { "apiVersion": "1.8" }
+      """
+    And the response body should be an "account" with the following meta:
+      """
+      {
+        "publicKey": "$~accounts[0].public_key",
+        "keys": {
+          "ed25519": "$~accounts[0].ed25519_public_key",
+          "rsa2048": "$~accounts[0].public_key",
+          "ecdsa": "$~accounts[0].ecdsa_public_key"
+        }
+      }
       """
 
   Scenario: Anonymous creates an account (default signature algorithm)

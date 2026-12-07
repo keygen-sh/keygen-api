@@ -18,6 +18,9 @@ RequestMigrations.configure do |config|
 
   config.current_version = CURRENT_API_VERSION
   config.versions        = {
+    '1.8' => %i[
+      add_public_keys_to_account_meta_migration
+    ],
     '1.7' => %i[
       rename_credential_error_codes_for_token_migration
     ],

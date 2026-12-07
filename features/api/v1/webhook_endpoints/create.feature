@@ -34,7 +34,7 @@ Feature: Create webhook endpoint
     Then the response status should be "201"
     And the response body should be a "webhook-endpoint" with the url "https://example.com"
     And the response body should be a "webhook-endpoint" with the signatureAlgorithm "ed25519"
-    And the response body should be a "webhook-endpoint" with the apiVersion "1.8"
+    And the response body should be a "webhook-endpoint" with the apiVersion "1.9"
     And the response body should be a "webhook-endpoint" with the following "subscriptions":
       """
       ["*"]
