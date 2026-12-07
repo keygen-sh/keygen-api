@@ -80,23 +80,21 @@ describe SignatureMethods do
       expect(ok).to be true
     end
 
-    # we never want to send an empty signature for our newer algorithms
-    it 'should not return a header when ecdsa-p384 signing fails' do
-      allow(signer).to receive(:sign_response_data).and_return(nil)
+    {
+      'ed25519'        => :sign_with_ed25519,
+      'rsa-pss-sha256' => :sign_with_rsa_pkcs1_pss,
+      'rsa-sha256'     => :sign_with_rsa_pkcs1,
+      'ecdsa-p256'     => :sign_with_ecdsa_p256,
+      'ecdsa-p384'     => :sign_with_ecdsa_p384,
+      'ml-dsa-87'      => :sign_with_ml_dsa_87,
+    }.each do |algorithm, method|
+      it "should raise when #{algorithm} signing fails" do
+        allow(signer).to receive(method).and_raise(OpenSSL::PKey::PKeyError)
 
-      digest = signer.generate_digest_header(body: 'test', algorithm: 'ecdsa-p384')
-      header = signer.generate_signature_header(algorithm: 'ecdsa-p384', digest:, **params)
+        digest = signer.generate_digest_header(body: 'test', algorithm:)
 
-      expect(header).to be_nil
-    end
-
-    it 'should not return a header when ml-dsa-87 signing fails' do
-      allow(signer).to receive(:sign_response_data).and_return(nil)
-
-      digest = signer.generate_digest_header(body: 'test', algorithm: 'ml-dsa-87')
-      header = signer.generate_signature_header(algorithm: 'ml-dsa-87', digest:, **params)
-
-      expect(header).to be_nil
+        expect { signer.generate_signature_header(algorithm:, digest:, **params) }.to raise_error OpenSSL::PKey::PKeyError
+      end
     end
   end
 end

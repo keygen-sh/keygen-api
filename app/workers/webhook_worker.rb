@@ -93,11 +93,6 @@ class WebhookWorker < BaseWorker
       digest: digest,
     )
 
-    # NOTE(ezekg) never deliver an unsigned webhook for our newer algorithms. fail so
-    #             that we retry.
-    raise "failed to sign webhook event using #{algorithm}" if
-      sig.nil? && algorithm.to_s.in?(SignatureMethods::CNSA_SIGNATURE_ALGORITHMS)
-
     headers = {
       'User-Agent' => "Keygen/#{target_version} (+https://keygen.sh/docs/api/webhooks/)",
       'Content-Type' => 'application/json',

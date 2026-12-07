@@ -56,11 +56,6 @@ module SignatureMethods
       data: signing_data,
     )
 
-    # NOTE(ezekg) our other algorithms retain their existing behavior for backwards compat, but
-    #             we never want to send an empty signature for our cnsa 2.0 algorithms.
-    return nil if
-      signature.blank? && algorithm.to_s.downcase.in?(CNSA_SIGNATURE_ALGORITHMS)
-
     %(keyid="#{account.id}", algorithm="#{algorithm}", signature="#{signature}", headers="\(request-target\) host date digest")
   end
 
@@ -81,10 +76,6 @@ module SignatureMethods
     when 'ml-dsa-87'
       sign_with_ml_dsa_87(key: account.ml_dsa_private_key, data: data.to_s)
     end
-  rescue => e
-    Keygen.logger.exception e
-
-    nil
   end
 
   private
