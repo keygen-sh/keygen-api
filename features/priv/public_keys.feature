@@ -151,14 +151,29 @@ Feature: Account public keys
     Then the response status should be "200"
     And the response body should be an array of 3 "public-keys"
 
+  Scenario: Sales agent lists their account's public keys
+    Given the current account is "test1"
+    And the current account has 1 "sales-agent"
+    And I am a sales agent of account "test1"
+    And I use an authentication token
+    When I send a GET request to "/accounts/test1/public-keys"
+    Then the response status should be "403"
+
+  Scenario: Support agent lists their account's public keys
+    Given the current account is "test1"
+    And the current account has 1 "support-agent"
+    And I am a support agent of account "test1"
+    And I use an authentication token
+    When I send a GET request to "/accounts/test1/public-keys"
+    Then the response status should be "403"
+
   Scenario: Product lists their account's public keys
     Given the current account is "test1"
     And the current account has 1 "product"
     And I am a product of account "test1"
     And I use an authentication token
     When I send a GET request to "/accounts/test1/public-keys"
-    Then the response status should be "200"
-    And the response body should be an array of 3 "public-keys"
+    Then the response status should be "403"
 
   @ee
   Scenario: Environment lists their account's public keys (isolated)
@@ -171,8 +186,7 @@ Feature: Account public keys
       { "Keygen-Environment": "isolated" }
       """
     When I send a GET request to "/accounts/test1/public-keys"
-    Then the response status should be "200"
-    And the response body should be an array of 3 "public-keys"
+    Then the response status should be "403"
 
   Scenario: License lists their account's public keys (default permission)
     Given the current account is "test1"
@@ -192,8 +206,7 @@ Feature: Account public keys
     And I am a license of account "test1"
     And I use an authentication token
     When I send a GET request to "/accounts/test1/public-keys"
-    Then the response status should be "200"
-    And the response body should be an array of 3 "public-keys"
+    Then the response status should be "403"
 
   Scenario: User retrieves their account's public key (default permission)
     Given the current account is "test1"
@@ -213,7 +226,7 @@ Feature: Account public keys
     And I am a user of account "test1"
     And I use an authentication token
     When I send a GET request to "/accounts/test1/public-keys/ed25519"
-    Then the response status should be "200"
+    Then the response status should be "403"
 
   Scenario: Anonymous lists an account's public keys
     When I send a GET request to "/accounts/test1/public-keys"
