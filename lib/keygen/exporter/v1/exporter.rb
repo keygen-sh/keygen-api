@@ -70,9 +70,6 @@ module Keygen
           writer = Writer.new(to, digest:)
           writer.write_version
 
-          # NB(ezekg) lazy columns, e.g. key pairs, must be exported
-          account.load_lazy_columns
-
           export_record(account.class.name, account.attributes_for_export, writer:)
           export_associations(account, writer:)
 
