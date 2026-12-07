@@ -3,7 +3,9 @@
 World Rack::Test::Methods
 
 Before do
-  algorithms = %w[ed25519 rsa-pss-sha256 rsa-sha256 ecdsa-p256 ecdsa-p384 ml-dsa-87]
+  # NB(ezekg) opt-in algorithms are excluded since accounts don't have their key pairs
+  #           by default, i.e. they're tested explicitly instead
+  algorithms = %w[ed25519 rsa-pss-sha256 rsa-sha256 ecdsa-p256]
 
   # Random accept signature
   header 'Keygen-Accept-Signature', %(algorithm="#{algorithms.sample}") if

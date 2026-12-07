@@ -472,7 +472,7 @@ Rails.application.routes.draw do
 
   concern :priv do
     scope constraints: MimeTypeConstraint.new(:jsonapi, :json, raise_on_no_match: true), defaults: { format: :jsonapi } do
-      resources :public_keys, path: 'public-keys', only: %i[index show]
+      resources :public_keys, path: 'public-keys', only: %i[index show create]
     end
 
     scope constraints: MimeTypeConstraint.new(:jsonapi, :json, :binary, raise_on_no_match: true), defaults: { format: :json } do

@@ -19,5 +19,17 @@ module Accounts
 
       allow!
     end
+
+    def create?
+      verify_permissions!('account.update')
+      verify_environment!
+
+      case bearer
+      in role: Role(:admin | :developer)
+        allow!
+      else
+        deny!
+      end
+    end
   end
 end

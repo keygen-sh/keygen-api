@@ -4,7 +4,7 @@ require 'rails_helper'
 require 'spec_helper'
 
 describe SignatureMethods do
-  let(:account) { create(:account) }
+  let(:account) { create(:account, :with_key_pairs) }
   let(:signer)  { Class.new { include SignatureMethods }.new }
   let(:params)  {
     {

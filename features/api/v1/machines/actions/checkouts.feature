@@ -470,6 +470,7 @@ Feature: Machine checkout actions
   Scenario: Admin performs a machine checkout with a custom ECDSA P-384 algorithm (POST)
     Given time is frozen at "2022-10-16T14:52:48.000Z"
     And the current account is "test1"
+    And the account "test1" has an "ecdsa-p384" key pair
     And the current account has 1 "webhook-endpoint"
     And the current account has 1 "machine"
     And I am an admin of account "test1"
@@ -498,6 +499,7 @@ Feature: Machine checkout actions
   Scenario: Admin performs a machine checkout with a custom ECDSA P-384 algorithm (GET)
     Given time is frozen at "2022-10-16T14:52:48.000Z"
     And the current account is "test1"
+    And the account "test1" has an "ecdsa-p384" key pair
     And the current account has 1 "webhook-endpoint"
     And the current account has 1 "policy" with the following:
       """
@@ -527,6 +529,7 @@ Feature: Machine checkout actions
   Scenario: Admin performs a machine checkout with a custom ML-DSA algorithm (POST)
     Given time is frozen at "2022-10-16T14:52:48.000Z"
     And the current account is "test1"
+    And the account "test1" has an "ml-dsa-87" key pair
     And the current account has 1 "webhook-endpoint"
     And the current account has 1 "machine"
     And I am an admin of account "test1"
@@ -555,6 +558,7 @@ Feature: Machine checkout actions
   Scenario: Admin performs a machine checkout with a custom ML-DSA algorithm (GET)
     Given time is frozen at "2022-10-16T14:52:48.000Z"
     And the current account is "test1"
+    And the account "test1" has an "ml-dsa-87" key pair
     And the current account has 1 "webhook-endpoint"
     And the current account has 1 "policy" with the following:
       """
@@ -583,6 +587,7 @@ Feature: Machine checkout actions
 
   Scenario: Admin performs a machine checkout for an account with an ECDSA P-384 signature algorithm (POST)
     Given the current account is "test1"
+    And the account "test1" has an "ecdsa-p384" key pair
     And the current account has the following attributes:
       """
       { "signatureAlgorithm": "ecdsa-p384" }
@@ -610,6 +615,7 @@ Feature: Machine checkout actions
 
   Scenario: Admin performs a machine checkout for an account with an ECDSA P-384 signature algorithm (GET)
     Given the current account is "test1"
+    And the account "test1" has an "ecdsa-p384" key pair
     And the current account has the following attributes:
       """
       { "signatureAlgorithm": "ecdsa-p384" }
@@ -636,6 +642,7 @@ Feature: Machine checkout actions
 
   Scenario: Admin performs a machine checkout using Ed25519 for an account with an ECDSA P-384 signature algorithm (POST)
     Given the current account is "test1"
+    And the account "test1" has an "ecdsa-p384" key pair
     And the current account has the following attributes:
       """
       { "signatureAlgorithm": "ecdsa-p384" }
@@ -700,6 +707,32 @@ Feature: Machine checkout actions
       {
         "title": "Bad request",
         "detail": "invalid signing algorithm",
+        "code": "CHECKOUT_ALGORITHM_INVALID",
+        "source": {
+          "parameter": "algorithm"
+        }
+      }
+      """
+    And sidekiq should have 0 "webhook" jobs
+    And sidekiq should have 0 "event-log" jobs
+    And sidekiq should have 1 "request-log" job
+
+  Scenario: Admin performs a machines checkout with an ML-DSA algorithm without a key pair (POST)
+    Given the current account is "test1"
+    And the current account has 1 "webhook-endpoint"
+    And the current account has 1 "machine"
+    And I am an admin of account "test1"
+    And I use an authentication token
+    When I send a POST request to "/accounts/test1/machines/$0/actions/check-out" with the following:
+      """
+      { "meta": { "algorithm": "base64+ml-dsa-87" } }
+      """
+    Then the response status should be "400"
+    And the first error should have the following properties:
+      """
+      {
+        "title": "Bad request",
+        "detail": "invalid signing algorithm (key pair not found)",
         "code": "CHECKOUT_ALGORITHM_INVALID",
         "source": {
           "parameter": "algorithm"

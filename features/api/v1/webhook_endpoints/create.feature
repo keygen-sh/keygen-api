@@ -220,6 +220,7 @@ Feature: Create webhook endpoint
   Scenario: Admin creates a webhook endpoint for their account with an ECDSA P-384 signature algorithm
     Given I am an admin of account "test1"
     And the current account is "test1"
+    And the account "test1" has an "ecdsa-p384" key pair
     And I use an authentication token
     When I send a POST request to "/accounts/test1/webhook-endpoints" with the following:
       """
@@ -238,9 +239,39 @@ Feature: Create webhook endpoint
     And the response body should be a "webhook-endpoint" with the signatureAlgorithm "ecdsa-p384"
     And the response should contain a valid signature header for "test1"
 
+  Scenario: Admin creates a webhook endpoint for their account with an ECDSA P-384 signature algorithm (no key pair)
+    Given I am an admin of account "test1"
+    And the current account is "test1"
+    And I use an authentication token
+    When I send a POST request to "/accounts/test1/webhook-endpoints" with the following:
+      """
+      {
+        "data": {
+          "type": "webhook-endpoint",
+          "attributes": {
+            "url": "https://example.com",
+            "signatureAlgorithm": "ecdsa-p384"
+          }
+        }
+      }
+      """
+    Then the response status should be "422"
+    And the first error should have the following properties:
+      """
+      {
+        "title": "Unprocessable resource",
+        "detail": "key pair not found",
+        "code": "SIGNATURE_ALGORITHM_NOT_FOUND",
+        "source": {
+          "pointer": "/data/attributes/signatureAlgorithm"
+        }
+      }
+      """
+
   Scenario: Admin creates a webhook endpoint for their account with an ML-DSA signature algorithm
     Given I am an admin of account "test1"
     And the current account is "test1"
+    And the account "test1" has an "ml-dsa-87" key pair
     And I use an authentication token
     When I send a POST request to "/accounts/test1/webhook-endpoints" with the following:
       """
@@ -259,9 +290,39 @@ Feature: Create webhook endpoint
     And the response body should be a "webhook-endpoint" with the signatureAlgorithm "ml-dsa-87"
     And the response should contain a valid signature header for "test1"
 
+  Scenario: Admin creates a webhook endpoint for their account with an ML-DSA signature algorithm (no key pair)
+    Given I am an admin of account "test1"
+    And the current account is "test1"
+    And I use an authentication token
+    When I send a POST request to "/accounts/test1/webhook-endpoints" with the following:
+      """
+      {
+        "data": {
+          "type": "webhook-endpoint",
+          "attributes": {
+            "url": "https://example.com",
+            "signatureAlgorithm": "ml-dsa-87"
+          }
+        }
+      }
+      """
+    Then the response status should be "422"
+    And the first error should have the following properties:
+      """
+      {
+        "title": "Unprocessable resource",
+        "detail": "key pair not found",
+        "code": "SIGNATURE_ALGORITHM_NOT_FOUND",
+        "source": {
+          "pointer": "/data/attributes/signatureAlgorithm"
+        }
+      }
+      """
+
   Scenario: Admin creates a webhook endpoint for their account that has an ECDSA P-384 signature algorithm
     Given I am an admin of account "test1"
     And the current account is "test1"
+    And the account "test1" has an "ecdsa-p384" key pair
     And the current account has the following attributes:
       """
       { "signatureAlgorithm": "ecdsa-p384" }
@@ -286,6 +347,7 @@ Feature: Create webhook endpoint
   Scenario: Admin creates a webhook endpoint with an Ed25519 signature algorithm for their account that has an ECDSA P-384 signature algorithm
     Given I am an admin of account "test1"
     And the current account is "test1"
+    And the account "test1" has an "ecdsa-p384" key pair
     And the current account has the following attributes:
       """
       { "signatureAlgorithm": "ecdsa-p384" }

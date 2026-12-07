@@ -20,5 +20,27 @@ module Priv
 
       render jsonapi: public_key
     end
+
+    typed_params {
+      format :jsonapi
+
+      param :data, type: :hash do
+        param :type, type: :string, inclusion: { in: %w[publicKey publicKeys public-key public-keys public_key public_keys] }
+        param :attributes, type: :hash do
+          param :algorithm, type: :string
+        end
+      end
+    }
+    def create
+      public_key = PublicKey.new(account: current_account, **public_key_params)
+      authorize! public_key,
+        with: Accounts::PublicKeyPolicy
+
+      if public_key.save
+        render jsonapi: public_key, status: :created, location: priv_account_public_key_url(public_key.account_id, public_key)
+      else
+        render_unprocessable_resource public_key
+      end
+    end
   end
 end
