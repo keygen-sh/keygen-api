@@ -64,14 +64,6 @@ describe CullDeadProcessesWorker do
         3.times { worker.perform_async }
       end
 
-      it 'should release the monitor' do
-        process = create(:process, :dead, machine:, account:)
-
-        worker.perform_async
-
-        expect(process.reload.heartbeat_jid).to be_nil
-      end
-
       it 'should cull the process when the policy changes to deactivate' do
         process = create(:process, :dead, machine:, account:)
 

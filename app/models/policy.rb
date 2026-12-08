@@ -188,6 +188,11 @@ class Policy < ApplicationRecord
   before_create :set_default_overage_strategy, unless: :overage_strategy?
   before_create :set_default_heartbeat_basis, unless: :heartbeat_basis?
 
+  # dead machines and processes that were kept still hold onto their heartbeat
+  # monitor, so release them to be culled when we're no longer keeping them
+  after_update_commit -> { ReleaseHeartbeatMonitorsWorker.perform_async(id) },
+    if: -> { saved_change_to_heartbeat_cull_strategy? && deactivate_dead? }
+
   validates :product,
     scope: { by: :account_id }
 

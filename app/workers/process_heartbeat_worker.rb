@@ -34,18 +34,17 @@ class ProcessHeartbeatWorker < BaseWorker
       end
 
       # Exit early since process will never be culled
-      return release_monitor(process) if
+      return if
         process.policy.always_resurrect_dead?
 
       # Wait until the process's resurrection period has passed before deactivating
       raise ResurrectionPeriodNotPassedError if
         process.policy.resurrect_dead? && !process.resurrection_period_passed?
 
-      return process.destroy! if
+      process.destroy! if
         process.policy.deactivate_dead?
 
-      # release kept processes so that they can be swept again if the policy changes
-      return release_monitor(process)
+      return
     end
 
     BroadcastEventService.call(
@@ -54,21 +53,17 @@ class ProcessHeartbeatWorker < BaseWorker
       resource: process,
     )
 
-    release_monitor(process)
-  rescue ActiveRecord::RecordNotFound
-    # NOTE(ezekg) Already deactivated
-  end
-
-  private
-
-  def release_monitor(process)
-    # clear heartbeat monitor (but only if we're still in possession)
+    # Clear heartbeat monitor (but only if we're still in possession)
     MachineProcess.where(id: process.id, heartbeat_jid: jid)
                   .limit(1)
                   .update(
                     heartbeat_jid: nil,
                   )
+  rescue ActiveRecord::RecordNotFound
+    # NOTE(ezekg) Already deactivated
   end
+
+  private
 
   class ResurrectionPeriodNotPassedError < StandardError
     def backtrace = nil
