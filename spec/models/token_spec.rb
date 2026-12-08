@@ -470,6 +470,47 @@ describe Token, type: :model do
       expect(token.sessions).to include new_session
     end
 
+    it 'should not orphan regenerated session' do
+      old_session = create(:session, token:, bearer: token.bearer)
+      new_session = token.regenerate!(
+        session: old_session,
+      )
+
+      new_session.reload
+
+      expect(Session.exists?(old_session.id)).to be false
+      expect(new_session.parent_id).to be_nil
+      expect(new_session.orphaned?).to be false
+    end
+
+    it 'should keep parent of regenerated child session' do
+      parent_session = create(:session, account:, bearer: token.bearer)
+      old_session    = create(:session, token:, bearer: token.bearer, parent: parent_session)
+      new_session    = token.regenerate!(
+        session: old_session,
+      )
+
+      new_session.reload
+
+      expect(Session.exists?(parent_session.id)).to be true
+      expect(new_session.parent).to eq parent_session
+      expect(new_session.orphaned?).to be false
+    end
+
+    it 'should not keep deleted parent of regenerated child session' do
+      parent_session = create(:session, token:, bearer: token.bearer)
+      old_session    = create(:session, token:, bearer: token.bearer, parent: parent_session)
+      new_session    = token.regenerate!(
+        session: old_session,
+      )
+
+      new_session.reload
+
+      expect(Session.exists?(parent_session.id)).to be false
+      expect(new_session.parent_id).to be_nil
+      expect(new_session.orphaned?).to be false
+    end
+
     it 'should not regenerate session' do
       other_session = create(:session, account:)
       new_session   = token.regenerate!(

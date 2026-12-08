@@ -298,9 +298,14 @@ class Token < ApplicationRecord
 
       # rebuild the session if its token matches the regenerated token
       new_session = if session.present? && session.token == self
+                      # the session was deleted above so we can't use it as a parent, otherwise
+                      # the new session would be orphaned. instead, we take its place, i.e.
+                      # we keep its parent unless the parent was also deleted above.
+                      parent = session.parent unless session.parent&.token_id == id
+
                       sessions.build(
                         environment: session.environment,
-                        parent: session,
+                        parent:,
                         expiry: session.expiry, # don't implicitly extend session
                         user_agent: session.user_agent,
                         ip: session.ip,

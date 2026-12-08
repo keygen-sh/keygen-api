@@ -426,6 +426,30 @@ Feature: Token sessions
       """
     And the current account should have 1 "session"
 
+  Scenario: Admin regenerates the current token and authenticates with the regenerated session
+    Given the current account is "test1"
+    And I am an admin of account "test1"
+    And I authenticate with a session
+    When I send a PUT request to "/accounts/test1/tokens"
+    Then the response status should be "200"
+    And the current account should have 1 "session"
+    Given I authenticate with the last session
+    When I send a GET request to "/accounts/test1/me"
+    Then the response status should be "200"
+    And the current account should have 1 "session"
+
+  Scenario: Admin regenerates their token and authenticates with the regenerated session
+    Given the current account is "test1"
+    And I am an admin of account "test1"
+    And I authenticate with a session
+    When I send a PUT request to "/accounts/test1/tokens/$0"
+    Then the response status should be "200"
+    And the current account should have 1 "session"
+    Given I authenticate with the last session
+    When I send a GET request to "/accounts/test1/me"
+    Then the response status should be "200"
+    And the current account should have 1 "session"
+
   Scenario: Admin regenerates a token with session authentication
     Given the current account is "test1"
     And the current account has 3 "tokens"
