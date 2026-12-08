@@ -12,8 +12,6 @@ class ClearHeartbeatMonitorsWorker < BaseWorker
       monitored    = records.where.not(heartbeat_jid: nil).unordered
       update_count = nil
 
-      # cleared records leave the scope, so we don't need an order or a cursor
-      # (ordering by id here makes postgres walk the entire primary key)
       until update_count == 0
         batch = records.klass.where(id: monitored.limit(BATCH_SIZE).select(:id))
 
