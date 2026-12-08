@@ -297,6 +297,17 @@ Given /^I have a session with a child session for "([^\"]+)"$/ do |environment_c
   )
 end
 
+Given /^I authenticate with a session without a token$/ do
+  @token   = nil
+  @session = @bearer.sessions.create!(
+    expiry: 10.hours.from_now,
+    user_agent: 'keygen/test',
+    ip: '127.0.0.1',
+  )
+
+  authenticate_with_session(@session, environment: nil)
+end
+
 Given /^I authenticate with an expiring session$/ do
   @token   = @bearer.tokens.first_or_create!(account: @bearer.account, bearer: @bearer)
   @session = @token.sessions.create!(

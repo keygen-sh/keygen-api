@@ -7,6 +7,9 @@ class Session < ApplicationRecord
   include Denormalizable::Model
   include Environmental
   include Accountable
+  include Limitable
+  include Orderable
+  include Pageable
 
   belongs_to :token, optional: true
   belongs_to :bearer,
@@ -68,6 +71,10 @@ class Session < ApplicationRecord
       errors.add :bearer, :not_allowed, message: 'bearer must match parent bearer'
     end
   end
+
+  scope :active, -> {
+    where('sessions.expiry >= :now AND sessions.created_at >= :max_age', now: Time.current, max_age: MAX_AGE.ago)
+  }
 
   def expires_in?(dt) = expiry - dt < Time.current
   def expired?        = expiry < Time.current || created_at < MAX_AGE.ago
