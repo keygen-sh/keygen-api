@@ -9,6 +9,26 @@ describe Session, type: :model do
   it_behaves_like :environmental
   it_behaves_like :accountable
 
+  describe '.active' do
+    it 'should include unexpired sessions' do
+      session = create(:session, account:, expiry: 1.hour.from_now)
+
+      expect(Session.active).to include session
+    end
+
+    it 'should exclude expired sessions' do
+      session = create(:session, account:, expiry: 1.hour.ago)
+
+      expect(Session.active).to_not include session
+    end
+
+    it 'should exclude sessions past max age' do
+      session = create(:session, account:, expiry: 1.hour.from_now, created_at: (Session::MAX_AGE + 1.hour).ago)
+
+      expect(Session.active).to_not include session
+    end
+  end
+
   describe '#bearer=' do
     context 'on build' do
       it 'should denormalize bearer from unpersisted token' do

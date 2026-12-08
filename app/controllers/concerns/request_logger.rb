@@ -12,6 +12,7 @@ module RequestLogger
     event_logs
     accounts
     public_keys
+    sessions
     searches
     analytics
     health
