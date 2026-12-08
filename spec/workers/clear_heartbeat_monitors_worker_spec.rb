@@ -3,13 +3,13 @@
 require 'rails_helper'
 require 'spec_helper'
 
-describe ReleaseHeartbeatMonitorsWorker do
-  let(:worker)  { ReleaseHeartbeatMonitorsWorker }
+describe ClearHeartbeatMonitorsWorker do
+  let(:worker)  { ClearHeartbeatMonitorsWorker }
   let(:account) { create(:account) }
   let(:policy)  { create(:policy, heartbeat_cull_strategy: 'KEEP_DEAD', account:) }
   let(:license) { create(:license, policy:, account:) }
 
-  it 'should release monitors for the policy' do
+  it 'should clear monitors for the policy' do
     machine = create(:machine, :dead, heartbeat_jid: SecureRandom.hex, license:, account:)
     process = create(:process, :dead, heartbeat_jid: SecureRandom.hex, machine:, account:)
 
@@ -19,7 +19,17 @@ describe ReleaseHeartbeatMonitorsWorker do
     expect(process.reload.heartbeat_jid).to be_nil
   end
 
-  it 'should not release monitors for other policies' do
+  it 'should clear monitors in batches' do
+    stub_const('ClearHeartbeatMonitorsWorker::BATCH_SIZE', 2)
+
+    machines = create_list(:machine, 5, :dead, heartbeat_jid: SecureRandom.hex, license:, account:)
+
+    worker.new.perform(policy.id)
+
+    expect(machines.map { it.reload.heartbeat_jid }).to all be_nil
+  end
+
+  it 'should not clear monitors for other policies' do
     machine = create(:machine, :dead, heartbeat_jid: SecureRandom.hex, account:)
     process = create(:process, :dead, heartbeat_jid: SecureRandom.hex, machine:, account:)
 
