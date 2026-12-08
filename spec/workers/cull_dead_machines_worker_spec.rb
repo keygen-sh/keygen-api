@@ -174,14 +174,6 @@ describe CullDeadMachinesWorker do
         3.times { worker.perform_async }
       end
 
-      it 'should release the monitor' do
-        machine = create(:machine, :dead, license:, account:)
-
-        worker.perform_async
-
-        expect(machine.reload.heartbeat_jid).to be_nil
-      end
-
       it 'should cull the machine when the policy changes to deactivate' do
         machine = create(:machine, :dead, license:, account:)
 
