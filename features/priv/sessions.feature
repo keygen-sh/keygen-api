@@ -79,6 +79,111 @@ Feature: Sessions
     Then the response status should be "200"
     And the response body should be an array of 2 "sessions"
 
+  Scenario: Admin lists their sessions with the default limit
+    Given the current account is "test1"
+    And I am an admin of account "test1"
+    And I use an authentication token
+    And the current account has 19 "sessions" for the first "user" as "bearer"
+    When I send a GET request to "/accounts/test1/sessions"
+    Then the response status should be "200"
+    And the response body should be an array of 10 "sessions"
+
+  Scenario: Admin lists their sessions with a limit that is too high
+    Given the current account is "test1"
+    And I am an admin of account "test1"
+    And I use an authentication token
+    And the current account has 19 "sessions" for the first "user" as "bearer"
+    When I send a GET request to "/accounts/test1/sessions?limit=250"
+    Then the response status should be "400"
+
+  Scenario: Admin lists their sessions with offset pagination
+    Given the current account is "test1"
+    And I am an admin of account "test1"
+    And I use an authentication token
+    And the current account has 19 "sessions" for the first "user" as "bearer"
+    When I send a GET request to "/accounts/test1/sessions?page[number]=4&page[size]=5"
+    Then the response status should be "200"
+    And the response body should be an array of 4 "sessions"
+    And the response body should contain the following links:
+      """
+      {
+        "self": "/-/accounts/test1/sessions?page[number]=4&page[size]=5",
+        "prev": "/-/accounts/test1/sessions?page[number]=3&page[size]=5",
+        "first": "/-/accounts/test1/sessions?page[number]=1&page[size]=5",
+        "meta": {
+          "pages": 4,
+          "count": 19
+        }
+      }
+      """
+
+  Scenario: Admin lists their sessions with offset pagination and a page size that is too high
+    Given the current account is "test1"
+    And I am an admin of account "test1"
+    And I use an authentication token
+    And the current account has 19 "sessions" for the first "user" as "bearer"
+    When I send a GET request to "/accounts/test1/sessions?page[number]=1&page[size]=250"
+    Then the response status should be "400"
+
+  Scenario: Admin lists their sessions with keyset pagination (first page)
+    Given the current account is "test1"
+    And I am an admin of account "test1"
+    And I use an authentication token
+    And the current account has 19 "sessions" for the first "user" as "bearer"
+    When I send a GET request to "/accounts/test1/sessions?page[size]=5&page[cursor]="
+    Then the response status should be "200"
+    And the response body should be an array of 5 "sessions"
+    And the response body should contain the following links:
+      """
+      {
+        "self": "/-/accounts/test1/sessions?page[cursor]=&page[size]=5",
+        "next": "/-/accounts/test1/sessions?page[cursor]=$sessions[-5]&page[size]=5"
+      }
+      """
+
+  Scenario: Admin lists their sessions with keyset pagination (next page)
+    Given the current account is "test1"
+    And I am an admin of account "test1"
+    And I use an authentication token
+    And the current account has 19 "sessions" for the first "user" as "bearer"
+    When I send a GET request to "/accounts/test1/sessions?page[size]=5&page[cursor]=$sessions[-5]"
+    Then the response status should be "200"
+    And the response body should be an array of 5 "sessions"
+    And the response body should contain the following links:
+      """
+      {
+        "self": "/-/accounts/test1/sessions?page[cursor]=$sessions[-5]&page[size]=5",
+        "next": "/-/accounts/test1/sessions?page[cursor]=$sessions[-10]&page[size]=5"
+      }
+      """
+
+  Scenario: Admin lists their sessions with keyset pagination (last page)
+    Given the current account is "test1"
+    And I am an admin of account "test1"
+    And I use an authentication token
+    And the current account has 19 "sessions" for the first "user" as "bearer"
+    When I send a GET request to "/accounts/test1/sessions?page[size]=5&page[cursor]=$sessions[-15]"
+    Then the response status should be "200"
+    And the response body should be an array of 4 "sessions"
+    And the response body should contain the following links:
+      """
+      {
+        "self": "/-/accounts/test1/sessions?page[cursor]=$sessions[-15]&page[size]=5",
+        "next": null
+      }
+      """
+
+  Scenario: Admin lists their sessions with keyset pagination scoped to their own sessions
+    Given the current account is "test1"
+    And the current account has 1 "user"
+    And I am an admin of account "test1"
+    And I use an authentication token
+    And the current account has 3 "sessions" for the last "user" as "bearer"
+    And the current account has 2 "sessions" for the first "user" as "bearer"
+    When I send a GET request to "/accounts/test1/sessions?page[size]=5&page[cursor]="
+    Then the response status should be "200"
+    And the response body should be an array of 2 "sessions"
+
   Scenario: User lists their sessions
     Given the current account is "test1"
     And the current account has 2 "users"
