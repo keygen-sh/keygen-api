@@ -25,8 +25,9 @@ module Api::V1::ReleaseEngines
       #             by the bearer, so that an inaccessible release doesn't shadow an
       #             accessible one, otherwise we fall back to the minimal scoping
       #             so that we still respond with a challenge or denial.
-      descriptor = authorized_scope(descriptors, with: ::ReleaseDescriptorPolicy).first ||
-                   descriptors.first!
+      descriptor = authorized_scope(descriptors, with: ::ReleaseDescriptorPolicy).first
+      descriptor ||= descriptors.first!
+
       authorize! descriptor,
         with: ReleaseEngines::Oci::ReleaseDescriptorPolicy
 
