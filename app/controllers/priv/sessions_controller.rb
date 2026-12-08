@@ -38,18 +38,7 @@ module Priv
     def set_resource
       scoped_sessions = authorized_scope(current_account.sessions.active)
 
-      # sessions use an encrypted http-only cookie so a client such as Portal can't
-      # know the ID of its own session, hence the alias
-      session_id = if params[:id] == 'current'
-                     current_session&.id
-                   else
-                     params[:id]
-                   end
-
-      raise Keygen::Error::NotFoundError.new(model: Session.name, id: params[:id]) if
-        session_id.nil?
-
-      @resource = scoped_sessions.find(session_id)
+      @resource = scoped_sessions.find(params[:id])
 
       Current.resource = resource
     end

@@ -69,6 +69,7 @@ module DefaultHeaders
     response.headers['Keygen-Account'] = current_account&.id
     response.headers['Keygen-Bearer']  = current_bearer&.id
     response.headers['Keygen-Token']   = current_token&.id
+    response.headers['Keygen-Session'] = current_session&.id
   rescue => e
     Keygen.logger.exception(e)
   end
