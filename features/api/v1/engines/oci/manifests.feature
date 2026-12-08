@@ -1357,6 +1357,35 @@ Feature: OCI image manifests
     When I send a GET request to "/accounts/keygen/engines/oci/api/manifests/1.4.0"
     Then the response status should be "403"
 
+  Scenario: License retrieves a manifest shared with a constrained release (unentitled)
+    Given the current account is "keygen"
+    And the current account has 1 "policy" for the first "product" with the following:
+      """
+      { "authenticationStrategy": "LICENSE" }
+      """
+    And the current account has 1 "license" for the first "policy"
+    And I am a license of account "keygen"
+    And I authenticate with my key
+    And the following "releases" exist:
+      | id                                   | account_id                           | product_id                           | release_package_id                   | version | channel | status    |
+      | 3f8f6c1a-2a44-4c0e-b6d1-9d2e7a5c8b44 | b8cd8416-6dfb-44dd-9b69-1d73ee65baed | 1c59ac75-35ba-4752-ab69-9fd379a958b8 | a81a0707-7ef2-417e-8597-ebedba6508ac | 1.5.0   | stable  | PUBLISHED |
+    And the following "artifacts" exist:
+      | id                                   | account_id                           | release_id                           | filename         | filetype | platform | status   | created_at               | updated_at               |
+      | a4d2e9c7-5b61-4f3a-8e70-1c6b3f9d2a55 | b8cd8416-6dfb-44dd-9b69-1d73ee65baed | 3f8f6c1a-2a44-4c0e-b6d1-9d2e7a5c8b44 | keygen-1.5.0.tar | tar      | linux    | UPLOADED | 2024-12-01T00:00:00.000Z | 2024-12-01T00:00:00.000Z |
+    And the following "manifests" exist:
+      | id                                   | account_id                           | release_artifact_id                  | release_id                           | content_path                                                                  | content_type                            | content_digest                                                          | content_length | content              | created_at               | updated_at               |
+      | c9e7b1d3-8a25-4e6f-9b14-7f0a2d5c3e66 | b8cd8416-6dfb-44dd-9b69-1d73ee65baed | a4d2e9c7-5b61-4f3a-8e70-1c6b3f9d2a55 | 3f8f6c1a-2a44-4c0e-b6d1-9d2e7a5c8b44 | blobs/sha256/bc3e1d7a14473a77d5441941bf4ae3fde4e07128dd38978ac7d91d3ca8bfe651 | application/vnd.oci.image.index.v1+json | sha256:bc3e1d7a14473a77d5441941bf4ae3fde4e07128dd38978ac7d91d3ca8bfe651 | 20             | {"hello":"universe"} | 2024-12-01T00:00:00.000Z | 2024-12-01T00:00:00.000Z |
+    And I send the following raw headers:
+      """
+      Accept: application/vnd.oci.image.index.v1+json
+      """
+    When I send a GET request to "/accounts/keygen/engines/oci/api/manifests/sha256:bc3e1d7a14473a77d5441941bf4ae3fde4e07128dd38978ac7d91d3ca8bfe651"
+    Then the response status should be "200"
+    And the response body should be a JSON document with the following content:
+      """
+      { "hello": "universe" }
+      """
+
   Scenario: License retrieves a manifest for their product (entitled)
     Given the current account is "keygen"
     And the current account has 1 "policy" for the first "product" with the following:

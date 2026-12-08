@@ -419,6 +419,57 @@ Feature: OCI image blobs
       Location: https://api.keygen.sh/v1/accounts/b8cd8416-6dfb-44dd-9b69-1d73ee65baed/artifacts/89d95ffe-7785-465a-bc26-2da411fe6e99/index.json
       """
 
+  Scenario: License retrieves a blob shared with a constrained release (unentitled)
+    Given the current account is "keygen"
+    And the current account has 1 "policy" for the first "product" with the following:
+      """
+      { "authenticationStrategy": "LICENSE" }
+      """
+    And the current account has 1 "license" for the first "policy"
+    And I am a license of account "keygen"
+    And I authenticate with my key
+    And the following "releases" exist:
+      | id                                   | account_id                           | product_id                           | release_package_id                   | version | channel | status    | entitlements |
+      | 5d0c1f0e-6f5a-4a51-9c3e-2b7b0a1f4c11 | b8cd8416-6dfb-44dd-9b69-1d73ee65baed | 1c59ac75-35ba-4752-ab69-9fd379a958b8 | a81a0707-7ef2-417e-8597-ebedba6508ac | 1.1.0   | stable  | PUBLISHED | INSIDER      |
+    And the following "artifacts" exist:
+      | id                                   | account_id                           | release_id                           | filename         | filetype | platform | status   | created_at               | updated_at               |
+      | e0b6a8a2-0f3c-4f0b-8a52-6a3d1c9b7e22 | b8cd8416-6dfb-44dd-9b69-1d73ee65baed | 5d0c1f0e-6f5a-4a51-9c3e-2b7b0a1f4c11 | keygen-1.1.0.tar | tar      | linux    | UPLOADED | 2024-01-01T00:00:00.000Z | 2024-01-01T00:00:00.000Z |
+    And the following "descriptors" exist:
+      | id                                   | account_id                           | release_artifact_id                  | release_id                           | content_path | content_type                              | content_digest                                                          | content_length | created_at               | updated_at               |
+      | 7c1f2f6b-3b0e-4d43-9d0a-4e5a8c2d9f33 | b8cd8416-6dfb-44dd-9b69-1d73ee65baed | e0b6a8a2-0f3c-4f0b-8a52-6a3d1c9b7e22 | 5d0c1f0e-6f5a-4a51-9c3e-2b7b0a1f4c11 | oci-layout   | application/vnd.oci.layout.header.v1+json | sha256:18f0797eab35a4597c1e9624aa4f15fd91f6254e5538c1e0d193b2a95dd4acc6 | 30             | 2024-01-01T00:00:00.000Z | 2024-01-01T00:00:00.000Z |
+    When I send a GET request to "/accounts/keygen/engines/oci/api/blobs/sha256:18f0797eab35a4597c1e9624aa4f15fd91f6254e5538c1e0d193b2a95dd4acc6"
+    Then the response status should be "303"
+    And the response should contain the following raw headers:
+      """
+      Location: https://api.keygen.sh/v1/accounts/b8cd8416-6dfb-44dd-9b69-1d73ee65baed/artifacts/b33a6df6-91af-4b0a-8c0b-a383befe1dea/oci-layout
+      """
+
+  Scenario: License retrieves a blob shared with a constrained release (entitled)
+    Given the current account is "keygen"
+    And the current account has 1 "policy" for the first "product" with the following:
+      """
+      { "authenticationStrategy": "LICENSE" }
+      """
+    And the current account has 1 "license" for the first "policy"
+    And the current account has 1 "license-entitlement" for the last "entitlement" and the last "license"
+    And I am a license of account "keygen"
+    And I authenticate with my key
+    And the following "releases" exist:
+      | id                                   | account_id                           | product_id                           | release_package_id                   | version | channel | status    | entitlements |
+      | 5d0c1f0e-6f5a-4a51-9c3e-2b7b0a1f4c11 | b8cd8416-6dfb-44dd-9b69-1d73ee65baed | 1c59ac75-35ba-4752-ab69-9fd379a958b8 | a81a0707-7ef2-417e-8597-ebedba6508ac | 1.1.0   | stable  | PUBLISHED | INSIDER      |
+    And the following "artifacts" exist:
+      | id                                   | account_id                           | release_id                           | filename         | filetype | platform | status   | created_at               | updated_at               |
+      | e0b6a8a2-0f3c-4f0b-8a52-6a3d1c9b7e22 | b8cd8416-6dfb-44dd-9b69-1d73ee65baed | 5d0c1f0e-6f5a-4a51-9c3e-2b7b0a1f4c11 | keygen-1.1.0.tar | tar      | linux    | UPLOADED | 2024-01-01T00:00:00.000Z | 2024-01-01T00:00:00.000Z |
+    And the following "descriptors" exist:
+      | id                                   | account_id                           | release_artifact_id                  | release_id                           | content_path | content_type                              | content_digest                                                          | content_length | created_at               | updated_at               |
+      | 7c1f2f6b-3b0e-4d43-9d0a-4e5a8c2d9f33 | b8cd8416-6dfb-44dd-9b69-1d73ee65baed | e0b6a8a2-0f3c-4f0b-8a52-6a3d1c9b7e22 | 5d0c1f0e-6f5a-4a51-9c3e-2b7b0a1f4c11 | oci-layout   | application/vnd.oci.layout.header.v1+json | sha256:18f0797eab35a4597c1e9624aa4f15fd91f6254e5538c1e0d193b2a95dd4acc6 | 30             | 2024-01-01T00:00:00.000Z | 2024-01-01T00:00:00.000Z |
+    When I send a GET request to "/accounts/keygen/engines/oci/api/blobs/sha256:18f0797eab35a4597c1e9624aa4f15fd91f6254e5538c1e0d193b2a95dd4acc6"
+    Then the response status should be "303"
+    And the response should contain the following raw headers:
+      """
+      Location: https://api.keygen.sh/v1/accounts/b8cd8416-6dfb-44dd-9b69-1d73ee65baed/artifacts/e0b6a8a2-0f3c-4f0b-8a52-6a3d1c9b7e22/oci-layout
+      """
+
   Scenario: License retrieves a blob for their closed product
     Given the current account is "microsoft"
     And the current account has 1 "policy" for the first "product" with the following:

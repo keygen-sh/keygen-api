@@ -15,16 +15,22 @@ module Api::V1::ReleaseEngines
       # NOIE(ezekg) because docker expects WWW-Authenticate challenges, we can't scope like
       #             we usually do, so we'll apply some bare-minimum scoping and then do
       #             the rest of the asserts in the controller and policy.
-      manifest = authorized_scope(package.manifests, with: ReleaseEngines::Oci::ReleaseManifestPolicy)
-                   .find_by_reference!(params[:reference],
-                     accepts: request.accepts.collect(&:to_s),
-                     prefers: %w[
-                       application/vnd.oci.image.index.v1+json
-                       application/vnd.docker.distribution.manifest.list.v2+json
-                       application/vnd.oci.image.manifest.v1+json
-                       application/vnd.docker.distribution.manifest.v2+json
-                     ],
-                   )
+      manifests = authorized_scope(package.manifests, with: ReleaseEngines::Oci::ReleaseManifestPolicy)
+      options   = { accepts: request.accepts.collect(&:to_s),
+                    prefers: %w[
+                      application/vnd.oci.image.index.v1+json
+                      application/vnd.docker.distribution.manifest.list.v2+json
+                      application/vnd.oci.image.manifest.v1+json
+                      application/vnd.docker.distribution.manifest.v2+json
+                    ] }
+
+      # NOTE(ezekg) manifests are content-addressable, so the same manifest may be shared
+      #             across releases, e.g. a promoted image. we prefer a manifest that is
+      #             accessible by the bearer, so that an inaccessible release doesn't
+      #             shadow an accessible one, otherwise we fall back to the minimal
+      #             scoping so that we still respond with a challenge or denial.
+      manifest = authorized_scope(manifests, with: ::ReleaseManifestPolicy).find_by_reference(params[:reference], **options) ||
+                 manifests.find_by_reference!(params[:reference], **options)
       authorize! manifest,
         with: ReleaseEngines::Oci::ReleaseManifestPolicy
 

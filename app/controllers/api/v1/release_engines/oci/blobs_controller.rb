@@ -12,10 +12,21 @@ module Api::V1::ReleaseEngines
       authorize! package,
         with: ReleaseEngines::Oci::ReleasePackagePolicy
 
-      descriptor = authorized_scope(package.descriptors, with: ReleaseEngines::Oci::ReleaseDescriptorPolicy)
-                     .find_by!(
-                       content_digest: params[:digest],
-                     )
+      # NOTE(ezekg) because docker expects WWW-Authenticate challenges, we can't scope like
+      #             we usually do, so we'll apply some bare-minimum scoping and then do
+      #             the rest of the asserts in the controller and policy.
+      descriptors = authorized_scope(package.descriptors, with: ReleaseEngines::Oci::ReleaseDescriptorPolicy)
+                      .where(
+                        content_digest: params[:digest],
+                      )
+
+      # NOTE(ezekg) blobs are content-addressable, so the same blob is often shared across
+      #             releases, e.g. a base layer. we prefer a descriptor that is accessible
+      #             by the bearer, so that an inaccessible release doesn't shadow an
+      #             accessible one, otherwise we fall back to the minimal scoping
+      #             so that we still respond with a challenge or denial.
+      descriptor = authorized_scope(descriptors, with: ::ReleaseDescriptorPolicy).first ||
+                   descriptors.first!
       authorize! descriptor,
         with: ReleaseEngines::Oci::ReleaseDescriptorPolicy
 
