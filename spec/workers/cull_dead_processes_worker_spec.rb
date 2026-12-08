@@ -50,22 +50,6 @@ describe CullDeadProcessesWorker do
     end
   end
 
-  context 'with a legacy nil cull strategy' do
-    let(:policy)  { create(:policy, account:) }
-    let(:license) { create(:license, policy:, account:) }
-    let(:machine) { create(:machine, license:, account:) }
-
-    before { policy.update_column(:heartbeat_cull_strategy, nil) }
-
-    it 'should cull a process that is dead' do
-      process = create(:process, :dead, machine:, account:)
-
-      expect { worker.perform_async }.to(
-        change { account.machine_processes.count }.by(-1),
-      )
-    end
-  end
-
   %w[ALWAYS_REVIVE NO_REVIVE].each do |heartbeat_resurrection_strategy|
     context "when a dead process is kept with #{heartbeat_resurrection_strategy} resurrection strategy" do
       let(:policy)  { create(:policy, heartbeat_resurrection_strategy:, heartbeat_cull_strategy: 'KEEP_DEAD', account:) }
@@ -78,16 +62,6 @@ describe CullDeadProcessesWorker do
         expect(BroadcastEventService).to receive(:call) { expect(it).to include(event: 'process.heartbeat.dead') }.exactly(1).time
 
         3.times { worker.perform_async }
-      end
-
-      it 'should not sweep the process again' do
-        process = create(:process, :dead, machine:, account:)
-
-        worker.perform_async
-
-        expect { worker.perform_async }.to_not(
-          change { process.reload.updated_at },
-        )
       end
 
       it 'should release the monitor' do

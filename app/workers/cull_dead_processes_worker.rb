@@ -5,15 +5,8 @@ class CullDeadProcessesWorker < BaseWorker
                   cronitor_enabled: true
 
   def perform
-    # sweep everything that is dead and unmonitored, except for kept processes that
-    # have already had their death event sent, since there's nothing left to do
-    # (a null cull strategy is a legacy policy, i.e. it deactivates dead processes)
     processes = MachineProcess.joins(:policy)
                               .where(heartbeat_jid: nil)
-                              .where(<<~SQL.squish)
-                                machine_processes.last_death_event_sent_at IS NULL OR
-                                policies.heartbeat_cull_strategy IS DISTINCT FROM 'KEEP_DEAD'
-                              SQL
                               .dead
 
     processes.unordered.find_each do |process|
