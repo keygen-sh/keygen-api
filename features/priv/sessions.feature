@@ -32,11 +32,7 @@ Feature: Sessions
     And the response body should be an array of 3 "sessions"
     And the response body should be an array of 1 "session" with the following attributes:
       """
-      { "current": true, "ip": "127.0.0.1" }
-      """
-    And the response body should be an array of 2 "sessions" with the following attributes:
-      """
-      { "current": false }
+      { "ip": "127.0.0.1" }
       """
     And the response body should be an array of 3 "sessions" with the following relationships:
       """
@@ -61,10 +57,6 @@ Feature: Sessions
       { "Keygen-Session": null }
       """
     And the response body should be an array of 2 "sessions"
-    And the response body should be an array of 2 "sessions" with the following attributes:
-      """
-      { "current": false }
-      """
 
   Scenario: Admin lists their sessions with a session without a token
     Given the current account is "test1"
@@ -77,10 +69,6 @@ Feature: Sessions
       { "Keygen-Session": "$sessions[0]" }
       """
     And the response body should be an array of 1 "session"
-    And the response body should be an array of 1 "session" with the following attributes:
-      """
-      { "current": true }
-      """
 
   Scenario: Admin lists their sessions with a limit
     Given the current account is "test1"
@@ -124,10 +112,6 @@ Feature: Sessions
     And I authenticate with a session
     When I send a GET request to "/accounts/test1/sessions/$0"
     Then the response status should be "200"
-    And the response body should be a "session" with the following attributes:
-      """
-      { "current": false }
-      """
 
   Scenario: Admin retrieves their current session
     Given the current account is "test1"
@@ -142,7 +126,7 @@ Feature: Sessions
       """
     And the response body should be a "session" with the following attributes:
       """
-      { "current": true, "ip": "127.0.0.1" }
+      { "ip": "127.0.0.1" }
       """
 
   Scenario: Admin retrieves a session for another user
@@ -290,8 +274,8 @@ Feature: Sessions
       """
     When I send a GET request to "/accounts/test1/sessions"
     Then the response status should be "200"
+    And the response headers should contain the following:
+      """
+      { "Keygen-Session": "$sessions[1]" }
+      """
     And the response body should be an array of 1 "session"
-    And the response body should be an array of 1 "session" with the following attributes:
-      """
-      { "current": true }
-      """

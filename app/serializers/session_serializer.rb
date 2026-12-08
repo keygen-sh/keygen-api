@@ -9,9 +9,6 @@ class SessionSerializer < BaseSerializer
   attribute :last_used do
     @object.last_used_at
   end
-  attribute :current do
-    @object.id == Current.session&.id
-  end
   attribute :created do
     @object.created_at
   end
