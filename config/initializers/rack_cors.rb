@@ -20,6 +20,7 @@ Rails.application.config.middleware.insert_before 0, Rack::Cors do
     keygen-account
     keygen-bearer
     keygen-token
+    keygen-session
     keygen-environment
     keygen-license
     keygen-edition
