@@ -39,22 +39,22 @@ describe Keygen::Portal do
     end
 
     it 'should return a url with a host override' do
-      url = Keygen::Portal.url_for('/sso/error', host: 'beta.portal.keygen.sh')
+      url = Keygen::Portal.url_for('/sso/error', host: 'portal.keygen.sh')
 
-      expect(url).to eq 'https://beta.portal.keygen.sh/sso/error'
+      expect(url).to eq 'https://portal.keygen.sh/sso/error'
     end
 
     it 'should return a url for an account with a host override' do
       account = build(:account)
-      url     = Keygen::Portal.url_for(account, host: 'beta.portal.keygen.sh')
+      url     = Keygen::Portal.url_for(account, host: 'portal.keygen.sh')
 
-      expect(url).to eq "https://beta.portal.keygen.sh/#{account.slug}"
+      expect(url).to eq "https://portal.keygen.sh/#{account.slug}"
     end
 
     it 'should return a url with a host override and query params' do
-      url = Keygen::Portal.url_for('/acme/auth/reset', host: 'beta.portal.keygen.sh', query: { token: 'secret', env: 'production' })
+      url = Keygen::Portal.url_for('/acme/auth/reset', host: 'portal.keygen.sh', query: { token: 'secret', env: 'production' })
 
-      expect(url).to eq 'https://beta.portal.keygen.sh/acme/auth/reset?env=production&token=secret'
+      expect(url).to eq 'https://portal.keygen.sh/acme/auth/reset?env=production&token=secret'
     end
   end
 end
