@@ -11,6 +11,11 @@ class SecondFactorSerializer < BaseSerializer
   attribute :secret, unless: -> { @object.enabled? || @context == :webhook } do
     @object.secret
   end
+  # Raw backup codes are only available immediately after they're generated,
+  # i.e. in the response to enabling the second factor.
+  attribute :backup_codes, if: -> { @object.backup_codes.present? && @context != :webhook } do
+    @object.backup_codes
+  end
   attribute :enabled
   attribute :created do
     @object.created_at

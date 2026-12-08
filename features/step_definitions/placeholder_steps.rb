@@ -56,6 +56,7 @@ PLACEHOLDERS = %w[
   event_type
   event_log
   otp
+  backup_code
   group
   group_owner
   owner
@@ -128,6 +129,8 @@ def parse_placeholders(str, account:, bearer:, crypt:)
         event_type.id
       when "otp"
         ROTP::TOTP.new(@second_factor.secret).now
+      when "backup_code"
+        @second_factor.backup_codes[index.to_i]
       else
         model =
           if account && !(resource.singularize in 'account' | 'plan') # FIXME(ezekg) it all sucks

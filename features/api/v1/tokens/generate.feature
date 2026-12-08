@@ -1227,6 +1227,54 @@ Feature: Generate authentication token
       }
       """
 
+  Scenario: Admin with 2FA enabled generates a new token via basic authentication with a valid backup code
+    Given the current account is "test1"
+    And I am an admin of account "test1"
+    And I have 2FA enabled
+    And I send the following headers:
+      """
+      { "Authorization": "Basic \"$users[0].email:password\"" }
+      """
+    When I send a POST request to "/accounts/test1/tokens" with the following:
+      """
+      {
+        "meta": {
+          "otp": "$backup_code"
+        }
+      }
+      """
+    Then the response status should be "201"
+    And the response body should be a "token" with a token
+
+  Scenario: Admin with 2FA enabled generates a new token via basic authentication with an invalid backup code
+    Given the current account is "test1"
+    And I am an admin of account "test1"
+    And I have 2FA enabled
+    And I send the following headers:
+      """
+      { "Authorization": "Basic \"$users[0].email:password\"" }
+      """
+    When I send a POST request to "/accounts/test1/tokens" with the following:
+      """
+      {
+        "meta": {
+          "otp": "aaaa-bbbb-cccc-dddd"
+        }
+      }
+      """
+    Then the response status should be "401"
+    And the first error should have the following properties:
+      """
+      {
+        "title": "Unauthorized",
+        "detail": "second factor must be valid",
+        "code": "OTP_INVALID",
+        "source": {
+          "pointer": "/meta/otp"
+        }
+      }
+      """
+
   Scenario: Admin with 2FA enabled generates a new token via basic authentication with a valid OTP code
     Given the current account is "test1"
     And I am an admin of account "test1"
