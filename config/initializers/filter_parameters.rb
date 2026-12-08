@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-FILTER_KEYS = %i[passw digest priv key token secret crypt salt certificate otp redirect cvv cvc ssn auth]
+FILTER_KEYS = %i[passw digest priv key token secret crypt salt certificate otp redirect cvv cvc ssn auth backup]
 
 # sensitive values that can live under an otherwise benign key, e.g. a second
 # factor's otpauth:// uri or a token (see Token#generate! for token formats)

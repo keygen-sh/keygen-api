@@ -1216,3 +1216,122 @@ Feature: Manage second factors for user
     And sidekiq should have 0 "webhook" jobs
     And sidekiq should have 0 "event-log" jobs
     And sidekiq should have 1 "request-log" job
+
+  # Second factor backup codes
+  Scenario: Admin enables a second factor and receives backup codes
+    Given the current account is "test1"
+    And the current account has 1 "webhook-endpoint"
+    And I am an admin of account "test1"
+    And I have 2FA disabled
+    And I use an authentication token
+    When I send a PATCH request to "/accounts/test1/users/$0/second-factors/$0" with the following:
+      """
+      {
+        "data": {
+          "type": "second-factors",
+          "attributes": {
+            "enabled": true
+          }
+        },
+        "meta": {
+          "otp": "$otp"
+        }
+      }
+      """
+    Then the response status should be "200"
+    And the response body should be a "second-factor" with the following attributes:
+      """
+      { "enabled": true }
+      """
+    And the response body should be a "second-factor" with a "backupCodes" attribute
+    And sidekiq should have 1 "webhook" job
+    And sidekiq should have 1 "event-log" job
+    And sidekiq should have 1 "request-log" job
+
+  Scenario: Admin retrieves a second factor while having 2FA enabled and does not receive backup codes
+    Given the current account is "test1"
+    And I am an admin of account "test1"
+    And I have 2FA enabled
+    And I use an authentication token
+    When I send a GET request to "/accounts/test1/users/$0/second-factors/$0"
+    Then the response status should be "200"
+    And the response body should be a "second-factor" without a "backupCodes" attribute
+
+  Scenario: Admin disables a second factor while having 2FA enabled and providing a backup code
+    Given the current account is "test1"
+    And the current account has 1 "webhook-endpoint"
+    And I am an admin of account "test1"
+    And I have 2FA enabled
+    And I use an authentication token
+    When I send a PATCH request to "/accounts/test1/users/$0/second-factors/$0" with the following:
+      """
+      {
+        "data": {
+          "type": "second-factor",
+          "attributes": {
+            "enabled": false
+          }
+        },
+        "meta": {
+          "otp": "$backup_code"
+        }
+      }
+      """
+    Then the response status should be "200"
+    And the response body should be a "second-factor" with the following attributes:
+      """
+      { "enabled": false }
+      """
+    And the response body should be a "second-factor" without a "backupCodes" attribute
+    And sidekiq should have 1 "webhook" job
+    And sidekiq should have 1 "event-log" job
+    And sidekiq should have 1 "request-log" job
+
+  Scenario: Admin deletes a second factor while having 2FA enabled and providing a backup code
+    Given the current account is "test1"
+    And the current account has 1 "webhook-endpoint"
+    And I am an admin of account "test1"
+    And I have 2FA enabled
+    And I use an authentication token
+    When I send a DELETE request to "/accounts/test1/users/$0/second-factors/$0" with the following:
+      """
+      {
+        "meta": {
+          "otp": "$backup_code"
+        }
+      }
+      """
+    Then the response status should be "204"
+    And sidekiq should have 1 "webhook" job
+    And sidekiq should have 1 "event-log" job
+    And sidekiq should have 1 "request-log" job
+
+  Scenario: Admin deletes a second factor while having 2FA enabled and providing an invalid backup code
+    Given the current account is "test1"
+    And the current account has 1 "webhook-endpoint"
+    And I am an admin of account "test1"
+    And I have 2FA enabled
+    And I use an authentication token
+    When I send a DELETE request to "/accounts/test1/users/$0/second-factors/$0" with the following:
+      """
+      {
+        "meta": {
+          "otp": "aaaa-bbbb-cccc-dddd"
+        }
+      }
+      """
+    Then the response status should be "401"
+    And the first error should have the following properties:
+      """
+      {
+       "title": "Unauthorized",
+        "detail": "second factor must be valid",
+        "code": "OTP_INVALID",
+        "source": {
+          "pointer": "/meta/otp"
+        }
+      }
+      """
+    And sidekiq should have 0 "webhook" jobs
+    And sidekiq should have 0 "event-log" jobs
+    And sidekiq should have 1 "request-log" job
