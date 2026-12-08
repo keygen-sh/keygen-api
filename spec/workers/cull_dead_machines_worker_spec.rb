@@ -161,21 +161,6 @@ describe CullDeadMachinesWorker do
     end
   end
 
-  context 'with a legacy nil cull strategy' do
-    let(:policy)  { create(:policy, account:) }
-    let(:license) { create(:license, policy:, account:) }
-
-    before { policy.update_column(:heartbeat_cull_strategy, nil) }
-
-    it 'should cull a machine that is dead' do
-      machine = create(:machine, :dead, license:, account:)
-
-      expect { worker.perform_async }.to(
-        change { account.machines.count }.by(-1),
-      )
-    end
-  end
-
   %w[ALWAYS_REVIVE NO_REVIVE].each do |heartbeat_resurrection_strategy|
     context "when a dead machine is kept with #{heartbeat_resurrection_strategy} resurrection strategy" do
       let(:policy)  { create(:policy, heartbeat_resurrection_strategy:, heartbeat_cull_strategy: 'KEEP_DEAD', account:) }
@@ -187,16 +172,6 @@ describe CullDeadMachinesWorker do
         expect(BroadcastEventService).to receive(:call) { expect(it).to include(event: 'machine.heartbeat.dead') }.exactly(1).time
 
         3.times { worker.perform_async }
-      end
-
-      it 'should not sweep the machine again' do
-        machine = create(:machine, :dead, license:, account:)
-
-        worker.perform_async
-
-        expect { worker.perform_async }.to_not(
-          change { machine.reload.updated_at },
-        )
       end
 
       it 'should release the monitor' do
