@@ -141,7 +141,14 @@ class ApplicationController < ActionController::API
     challenge_realm  = 'keygen'
     challenge        = %(#{challenge_scheme} realm="#{challenge_realm}")
 
-    response.headers['WWW-Authenticate'] = challenge
+    # NOTE(ezekg) browsers handle a basic challenge themselves on a credentialed cors
+    #             request, i.e. they show a native authn dialog, so we skip the
+    #             challenge for portal since it can't be suppressed client-side
+    if request.origin == Keygen::Portal::ORIGIN
+      response.headers.delete('WWW-Authenticate')
+    else
+      response.headers['WWW-Authenticate'] = challenge
+    end
 
     # expire session cookies on invalid authn
     unset_session_cookies(current_session)
