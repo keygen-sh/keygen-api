@@ -508,6 +508,147 @@ Feature: Token sessions
     When I send a GET request to "/accounts/test1/me"
     Then the response status should be "401"
 
+  # challenges
+  Scenario: User generates a session token with an invalid password (portal origin)
+    Given the current account is "test1"
+    And the current account has 1 "user"
+    And I am a user of account "test1"
+    And I send the following headers:
+      """
+      { "Authorization": "Basic \"$users[1].email:someBadPassword\"" }
+      """
+    When I send a POST request to "/accounts/test1/tokens"
+    Then the response status should be "401"
+    And the response body should be an array of 1 error
+    And the first error should have the following properties:
+      """
+      {
+        "title": "Unauthorized",
+        "detail": "password must be valid",
+        "code": "PASSWORD_INVALID",
+        "source": {
+          "header": "Authorization"
+        }
+      }
+      """
+    And the response headers should not contain "WWW-Authenticate"
+
+  Scenario: User generates a session token with an invalid password (no origin)
+    Given the current account is "test1"
+    And the current account has 1 "user"
+    And I am a user of account "test1"
+    And I send the following headers:
+      """
+      {
+        "Authorization": "Basic \"$users[1].email:someBadPassword\"",
+        "Origin": null
+      }
+      """
+    When I send a POST request to "/accounts/test1/tokens"
+    Then the response status should be "401"
+    And the response body should be an array of 1 error
+    And the first error should have the following properties:
+      """
+      {
+        "title": "Unauthorized",
+        "detail": "password must be valid",
+        "code": "PASSWORD_INVALID",
+        "source": {
+          "header": "Authorization"
+        }
+      }
+      """
+    And the response headers should contain the following:
+      """
+      { "WWW-Authenticate": "Basic realm=\"keygen\"" }
+      """
+
+  Scenario: User generates a session token with an invalid password (other origin)
+    Given the current account is "test1"
+    And the current account has 1 "user"
+    And I am a user of account "test1"
+    And I send the following headers:
+      """
+      {
+        "Authorization": "Basic \"$users[1].email:someBadPassword\"",
+        "Origin": "https://app.example.com"
+      }
+      """
+    When I send a POST request to "/accounts/test1/tokens"
+    Then the response status should be "401"
+    And the response headers should contain the following:
+      """
+      { "WWW-Authenticate": "Basic realm=\"keygen\"" }
+      """
+
+  Scenario: User with 2FA enabled generates a session token without an OTP code (portal origin)
+    Given the current account is "test1"
+    And I am an admin of account "test1"
+    And I have 2FA enabled
+    And I send the following headers:
+      """
+      { "Authorization": "Basic \"$users[0].email:password\"" }
+      """
+    When I send a POST request to "/accounts/test1/tokens"
+    Then the response status should be "401"
+    And the response body should be an array of 1 error
+    And the response headers should not contain "WWW-Authenticate"
+
+  Scenario: User reads their profile with an expired session (portal origin)
+    Given the current account is "test1"
+    And the current account has 1 "user"
+    And I am a user of account "test1"
+    And I authenticate with an expired session
+    When I send a GET request to "/accounts/test1/me"
+    Then the response status should be "401"
+    And the response body should be an array of 1 error
+    And the response headers should not contain "WWW-Authenticate"
+
+  Scenario: User reads their profile with an expired session (no origin)
+    Given the current account is "test1"
+    And the current account has 1 "user"
+    And I am a user of account "test1"
+    And I authenticate with an expired session
+    And I send the following headers:
+      """
+      { "Origin": null }
+      """
+    When I send a GET request to "/accounts/test1/me"
+    Then the response status should be "401"
+    And the response body should be an array of 1 error
+    And the response headers should contain the following:
+      """
+      { "WWW-Authenticate": "Bearer realm=\"keygen\"" }
+      """
+
+  Scenario: User reads their profile with an invalid token (portal origin)
+    Given the current account is "test1"
+    And I send the following headers:
+      """
+      { "Authorization": "Bearer someBadToken" }
+      """
+    When I send a GET request to "/accounts/test1/me"
+    Then the response status should be "401"
+    And the response body should be an array of 1 error
+    And the response headers should not contain "WWW-Authenticate"
+
+  Scenario: User reads their profile with an invalid token (no origin)
+    Given the current account is "test1"
+    And I send the following headers:
+      """
+      {
+        "Authorization": "Bearer someBadToken",
+        "Origin": null
+      }
+      """
+    When I send a GET request to "/accounts/test1/me"
+    Then the response status should be "401"
+    And the response body should be an array of 1 error
+    And the response headers should contain the following:
+      """
+      { "WWW-Authenticate": "Bearer realm=\"keygen\"" }
+      """
+
   # origins
   Scenario: User reads their profile with a valid session (no origin)
     Given the current account is "test1"
