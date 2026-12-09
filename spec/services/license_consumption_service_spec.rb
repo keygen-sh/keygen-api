@@ -1,0 +1,193 @@
+# frozen_string_literal: true
+
+require 'rails_helper'
+require 'spec_helper'
+
+describe LicenseConsumptionService, :only_clickhouse do
+  let(:account) { create(:account) }
+  let(:policy)  { create(:policy, account:) }
+  let(:license) { create(:license, account:, policy:) }
+
+  def create_meter(*traits, **attributes)
+    meter = create(:meter, *traits, account:, **attributes)
+
+    create(:license_entitlement, account:, license:, entitlement: meter.entitlement)
+
+    meter
+  end
+
+  def consume(*consumptions)
+    described_class.call(account:, license:, consumptions: consumptions.map { |(meter, amount)| { meter_id: meter.id, amount: } })
+  end
+
+  def total(meter) = ConsumptionRollup.totals(account_id: account.id, license_id: license.id, meter_ids: [meter.id]).fetch(meter.id, 0)
+
+  before { Rails.cache.clear }
+
+  it 'should queue a consumption per job' do
+    meter = create_meter
+
+    expect { consume([meter, 1], [meter, 2]) }.to change { ConsumptionWorker.jobs.size }.by(2)
+
+    amounts = ConsumptionWorker.jobs.last(2).map { it['args'].sole['amount'] }
+
+    expect(amounts).to eq [1, 2]
+  end
+
+  it 'should return unpersisted consumptions' do
+    meter = create_meter
+
+    consumptions = consume([meter, 3])
+
+    expect(consumptions.sole).to have_attributes(
+      account_id: account.id,
+      environment_id: license.environment_id,
+      license_id: license.id,
+      entitlement_id: meter.entitlement_id,
+      meter_id: meter.id,
+      amount: 3,
+    )
+  end
+
+  it 'should consume a meter attached through the policy' do
+    meter = create(:meter, account:)
+
+    create(:policy_entitlement, account:, policy:, entitlement: meter.entitlement)
+
+    expect { consume([meter, 1]) }.to change { ConsumptionWorker.jobs.size }.by(1)
+  end
+
+  it 'should not consume a meter that is not attached' do
+    attached = create_meter
+    detached = create(:meter, account:)
+
+    expect {
+      expect { consume([attached, 1], [detached, 1]) }.to raise_error(LicenseConsumptionService::MeterNotFoundError) { |e|
+        expect(e.index).to eq 1
+      }
+    }.to_not change { ConsumptionWorker.jobs.size }
+  end
+
+  it 'should not consume a meter from another account' do
+    meter = create(:meter, account: create(:account))
+
+    expect { consume([meter, 1]) }.to raise_error LicenseConsumptionService::MeterNotFoundError
+  end
+
+  context 'when persisting consumptions' do
+    before { Sidekiq::Testing.inline! }
+    after  { Sidekiq::Testing.fake! }
+
+    it 'should allow consumption up to the limit' do
+      meter = create_meter(:limited, limit: 10)
+
+      expect { consume([meter, 4], [meter, 6]) }.to_not raise_error
+      expect(total(meter)).to eq 10
+    end
+
+    it 'should not allow consumption over the limit' do
+      meter = create_meter(:limited, limit: 10)
+
+      consume([meter, 8])
+
+      expect { consume([meter, 3]) }.to raise_error LicenseConsumptionService::LimitExceededError
+      expect(total(meter)).to eq 8
+    end
+
+    it 'should reject the entire batch when a limit is exceeded' do
+      limited   = create_meter(:limited, limit: 10)
+      unlimited = create_meter
+
+      expect { consume([unlimited, 5], [limited, 6], [limited, 6]) }.to raise_error(LicenseConsumptionService::LimitExceededError) { |e|
+        expect(e.index).to eq 1
+      }
+
+      expect(total(unlimited)).to eq 0
+      expect(total(limited)).to eq 0
+    end
+
+    it 'should allow consumption over the limit when overage is allowed' do
+      meter = create_meter(:limited, :allow_overage, limit: 10)
+
+      expect { consume([meter, 25]) }.to_not raise_error
+      expect(total(meter)).to eq 25
+    end
+
+    it 'should enforce the limit of a decrementing meter' do
+      meter = create_meter(:decrementing, limit: 10)
+
+      consume([meter, 10])
+
+      expect { consume([meter, 1]) }.to raise_error LicenseConsumptionService::LimitExceededError
+    end
+
+    it 'should enforce limits against prior usage after the estimate expires' do
+      meter = create_meter(:limited, limit: 10)
+
+      consume([meter, 9])
+
+      Rails.cache.clear
+
+      expect { consume([meter, 2]) }.to raise_error LicenseConsumptionService::LimitExceededError
+      expect { consume([meter, 1]) }.to_not raise_error
+    end
+
+    it 'should restore prior usage when an entitlement is reattached' do
+      meter = create_meter(:limited, limit: 10)
+
+      consume([meter, 9])
+
+      license.license_entitlements.destroy_all
+
+      expect { consume([meter, 1]) }.to raise_error LicenseConsumptionService::MeterNotFoundError
+
+      create(:license_entitlement, account:, license:, entitlement: meter.entitlement)
+
+      expect { consume([meter, 2]) }.to raise_error LicenseConsumptionService::LimitExceededError
+    end
+  end
+
+  context 'when consumptions have not been persisted yet' do
+    it 'should enforce limits against queued consumptions' do
+      meter = create_meter(:limited, limit: 10)
+
+      consume([meter, 8])
+
+      expect { consume([meter, 3]) }.to raise_error LicenseConsumptionService::LimitExceededError
+      expect { consume([meter, 2]) }.to_not raise_error
+    end
+
+    it 'should not read usage for a meter without a limit' do
+      meter = create_meter
+
+      expect(ConsumptionRollup).to_not receive(:totals)
+
+      consume([meter, 1])
+    end
+
+    it 'should read usage once while the estimate is cached' do
+      meter = create_meter(:limited, limit: 10)
+
+      expect(ConsumptionRollup).to receive(:totals).once.and_call_original
+
+      3.times { consume([meter, 1]) }
+    end
+
+    it 'should reload an estimate that expired mid-request' do
+      meter = create_meter(:limited, limit: 100)
+
+      consume([meter, 50])
+
+      # simulate the estimate expiring between the read and the increment
+      allow(Rails.cache).to receive(:increment).and_wrap_original do |increment, key, *args, **kwargs|
+        Rails.cache.delete(key)
+
+        increment.call(key, *args, **kwargs)
+      end
+
+      consume([meter, 1])
+
+      expect(Rails.cache.read("meters:usage:#{license.id}:#{meter.id}", raw: true)).to be_nil
+    end
+  end
+end

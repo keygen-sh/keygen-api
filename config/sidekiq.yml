@@ -8,5 +8,6 @@
   - [mailers, 3]
   - [billing, 2]
   - [system, 1] # Deprecated
+  - [meters, 3]
   - [logs, 1]
   - [cron, 1]

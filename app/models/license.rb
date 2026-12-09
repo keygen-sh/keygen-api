@@ -33,6 +33,7 @@ class License < ApplicationRecord
   has_many :tokens, as: :bearer, dependent: :destroy_async
   has_many :sessions, as: :bearer, dependent: :destroy_async
   has_many :machines, dependent: :destroy_async
+  has_many :consumptions
   has_many :components, through: :machines
   has_many :processes, through: :machines
   has_many :releases, through: :product
@@ -770,6 +771,8 @@ class License < ApplicationRecord
           entl.where(license_entitlements: { license_id: id })
         )
   end
+
+  def meters = Meter.where(account_id:, entitlement_id: entitlements.reorder(nil).select(:id))
 
   def entitled?(*entls)
     entls = entls.flatten.compact

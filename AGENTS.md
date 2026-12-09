@@ -90,7 +90,7 @@ within_ce do
 end
 ```
 
-`within_ee` accepts `expiry:`, `issued:`, and `entitlements:` kwargs. The default entitlements include `request_logs`, `event_logs`, `permissions`, `environments`, and `multiplayer` — override `entitlements:` to test EE without one of them (e.g. strict singleplayer EE).
+`within_ee` accepts `expiry:`, `issued:`, and `entitlements:` kwargs. The default entitlements include `request_logs`, `event_logs`, `permissions`, `environments`, `multiplayer`, and `meters` — override `entitlements:` to test EE without one of them (e.g. strict singleplayer EE).
 
 In Cucumber, use `@ee` / `@ce` tags instead — these helpers do not exist there.
 
