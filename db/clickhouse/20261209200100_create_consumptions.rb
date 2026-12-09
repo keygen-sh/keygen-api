@@ -7,7 +7,7 @@ class CreateConsumptions < ActiveRecord::Migration[8.1]
     # NB(ezekg) the deduplication window lets us retry a failed insert without
     #           double counting, via an insert_deduplication_token
     create_table :consumptions, id: false,
-      options: 'MergeTree PARTITION BY toYYYYMM(created_date) ORDER BY (account_id, license_id, created_date, UUIDToNum(id)) SETTINGS non_replicated_deduplication_window = 10000',
+      options: 'MergeTree PARTITION BY toYYYYMM(created_date) ORDER BY (account_id, license_id, created_date, UUIDToNum(id)) TTL created_at + INTERVAL ttl SECOND SETTINGS non_replicated_deduplication_window = 10000',
       force: :cascade do |t|
       t.uuid :id, null: false
       t.uuid :account_id, null: false
@@ -18,6 +18,9 @@ class CreateConsumptions < ActiveRecord::Migration[8.1]
       t.column :amount, 'Int64', null: false, default: 1
       t.date :created_date, null: false
       t.datetime :created_at, precision: 3, null: false
+
+      # TTL in seconds (set per-account at insert time)
+      t.column :ttl, 'UInt32', null: false, default: 90.days.to_i
 
       t.index :environment_id, name: 'idx_environment', type: 'bloom_filter', granularity: 4
       t.index :entitlement_id, name: 'idx_entitlement', type: 'bloom_filter', granularity: 4

@@ -8,7 +8,7 @@ describe ConsumptionWorker, :only_clickhouse do
   let(:license) { create(:license, account:) }
   let(:meter)   { create(:meter, account:) }
 
-  def attributes_for_consumption(amount: 1)
+  def attributes_for_consumption(amount: 1, **attributes)
     {
       'id' => SecureRandom.uuid_v7,
       'account_id' => account.id,
@@ -19,6 +19,7 @@ describe ConsumptionWorker, :only_clickhouse do
       'amount' => amount,
       'created_date' => Date.current.iso8601,
       'created_at' => Time.current.iso8601(3),
+      **attributes,
     }
   end
 
@@ -37,6 +38,18 @@ describe ConsumptionWorker, :only_clickhouse do
 
     expect(Consumption.where(account_id: account.id).count).to eq 3
     expect(total).to eq 6
+  end
+
+  it 'should insert consumptions with a ttl' do
+    described_class.new.perform(attributes_for_consumption('ttl' => 30.days.to_i))
+
+    expect(Consumption.where(account_id: account.id).sole.ttl).to eq 30.days.to_i
+  end
+
+  it 'should default to a ttl of 90 days' do
+    described_class.new.perform(attributes_for_consumption('ttl' => nil))
+
+    expect(Consumption.where(account_id: account.id).sole.ttl).to eq 90.days.to_i
   end
 
   it 'should not double count a retried batch' do

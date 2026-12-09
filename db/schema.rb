@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_09_200000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_09_210000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "btree_gin"
   enable_extension "pg_catalog.plpgsql"
@@ -427,6 +427,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_200000) do
     t.integer "request_log_retention_duration"
     t.integer "trial_duration"
     t.datetime "updated_at", precision: nil, null: false
+    t.integer "consumption_retention_duration"
     t.index ["created_at"], name: "index_plans_on_created_at", order: :desc
     t.index ["id", "created_at"], name: "index_plans_on_id_and_created_at", unique: true
     t.index ["plan_id", "created_at"], name: "index_plans_on_plan_id_and_created_at"

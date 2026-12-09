@@ -67,6 +67,7 @@ class LicenseConsumptionService < BaseService
         'amount' => consumption[:amount],
         'created_date' => now.to_date.iso8601,
         'created_at' => now.iso8601(3),
+        'ttl' => account.consumption_retention_duration&.to_i,
       }
     end
 

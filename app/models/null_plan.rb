@@ -9,6 +9,9 @@ class NullPlan < NullObject
   def event_log_retention_duration? = false
   def event_log_retention_duration  = nil
 
+  def consumption_retention_duration? = false
+  def consumption_retention_duration  = nil
+
   def max_products = nil
   def max_policies = nil
   def max_licenses = nil

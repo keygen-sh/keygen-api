@@ -9,6 +9,7 @@ class PlanSerializer < BaseSerializer
   attribute :trial_duration
   attribute :request_log_retention_duration
   attribute :event_log_retention_duration
+  attribute :consumption_retention_duration
   attribute :max_reqs
   attribute :max_admins
   attribute :max_users

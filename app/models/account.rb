@@ -231,7 +231,7 @@ class Account < ApplicationRecord
   scope :dev,  -> { Keygen.self_hosted? ? none : subscribed_to(Plan.dev) }
 
   delegate :max_users, :max_policies, :max_licenses, :max_products, :max_reqs, :max_admins,
-    :request_log_retention_duration, :event_log_retention_duration,
+    :request_log_retention_duration, :event_log_retention_duration, :consumption_retention_duration,
     :max_storage, :max_transfer, :max_upload,
     :ent?, :std?, :dev?,
     to: :plan

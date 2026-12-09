@@ -34,6 +34,26 @@ describe LicenseConsumptionService, :only_clickhouse do
     expect(amounts).to eq [1, 2]
   end
 
+  it 'should queue consumptions without a ttl' do
+    meter = create_meter
+
+    consume([meter, 1])
+
+    expect(ConsumptionWorker.jobs.last['args'].sole).to include 'ttl' => nil
+  end
+
+  context 'when the account has a consumption retention duration' do
+    let(:account) { create(:account, plan: build(:plan, :ent, consumption_retention_duration: 30.days)) }
+
+    it 'should queue consumptions with a ttl' do
+      meter = create_meter
+
+      consume([meter, 1])
+
+      expect(ConsumptionWorker.jobs.last['args'].sole).to include 'ttl' => 30.days.to_i
+    end
+  end
+
   it 'should return unpersisted consumptions' do
     meter = create_meter
 

@@ -35,8 +35,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_200200) do
   end
 
   # TABLE: consumptions
-  # SQL: CREATE TABLE consumptions ( `id` UUID, `account_id` UUID, `environment_id` Nullable(UUID), `license_id` UUID, `entitlement_id` UUID, `meter_id` UUID, `amount` Int64 DEFAULT 1, `created_date` Date, `created_at` DateTime64(3), INDEX idx_environment environment_id TYPE bloom_filter GRANULARITY 4, INDEX idx_entitlement entitlement_id TYPE bloom_filter GRANULARITY 4, INDEX idx_meter meter_id TYPE bloom_filter GRANULARITY 4, INDEX idx_id id TYPE bloom_filter GRANULARITY 4 ) ENGINE = MergeTree PARTITION BY toYYYYMM(created_date) ORDER BY (account_id, license_id, created_date, UUIDToNum(id)) SETTINGS non_replicated_deduplication_window = 10000, index_granularity = 8192
-  create_table "consumptions", id: :uuid, options: "MergeTree PARTITION BY toYYYYMM(created_date) ORDER BY (account_id, license_id, created_date, UUIDToNum(id)) SETTINGS non_replicated_deduplication_window = 10000, index_granularity = 8192", force: :cascade do |t|
+  # SQL: CREATE TABLE consumptions ( `id` UUID, `account_id` UUID, `environment_id` Nullable(UUID), `license_id` UUID, `entitlement_id` UUID, `meter_id` UUID, `amount` Int64 DEFAULT 1, `created_date` Date, `created_at` DateTime64(3), `ttl` UInt32 DEFAULT 7776000, INDEX idx_environment environment_id TYPE bloom_filter GRANULARITY 4, INDEX idx_entitlement entitlement_id TYPE bloom_filter GRANULARITY 4, INDEX idx_meter meter_id TYPE bloom_filter GRANULARITY 4, INDEX idx_id id TYPE bloom_filter GRANULARITY 4 ) ENGINE = MergeTree PARTITION BY toYYYYMM(created_date) ORDER BY (account_id, license_id, created_date, UUIDToNum(id)) TTL created_at + toIntervalSecond(ttl) SETTINGS non_replicated_deduplication_window = 10000, index_granularity = 8192
+  create_table "consumptions", id: :uuid, options: "MergeTree PARTITION BY toYYYYMM(created_date) ORDER BY (account_id, license_id, created_date, UUIDToNum(id)) TTL created_at + toIntervalSecond(ttl) SETTINGS non_replicated_deduplication_window = 10000, index_granularity = 8192", force: :cascade do |t|
     t.uuid "id", null: false
     t.uuid "account_id", null: false
     t.uuid "environment_id"
@@ -46,6 +46,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_200200) do
     t.integer "amount", unsigned: false, limit: 8, default: 1, null: false
     t.date "created_date", null: false
     t.datetime "created_at", precision: 3, null: false
+    t.integer "ttl", default: 7776000, null: false
 
     t.index "environment_id", name: "idx_environment", type: "bloom_filter", granularity: 4
     t.index "entitlement_id", name: "idx_entitlement", type: "bloom_filter", granularity: 4
