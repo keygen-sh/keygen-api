@@ -206,7 +206,7 @@ Feature: License consumptions relationship
       """
       {
         "title": "Bad request",
-        "detail": "must be a number between 1 and 2147483647",
+        "detail": "is invalid",
         "source": {
           "pointer": "/data/0/attributes/amount"
         }

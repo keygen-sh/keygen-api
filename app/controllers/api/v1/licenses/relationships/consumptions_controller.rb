@@ -35,7 +35,7 @@ module Api::V1::Licenses::Relationships
         items type: :hash do
           param :type, type: :string, inclusion: { in: %w[consumption consumptions] }
           param :attributes, type: :hash, optional: true do
-            param :amount, type: :integer, optional: true
+            param :amount, type: :integer, inclusion: { in: 1..MAX_AMOUNT }, optional: true
           end
           param :relationships, type: :hash do
             param :meter, type: :hash do
@@ -52,24 +52,10 @@ module Api::V1::Licenses::Relationships
       authorize! license,
         with: Licenses::ConsumptionPolicy
 
-      consumptions_params = consumption_params.map { it.reverse_merge(amount: 1) }
-
-      consumptions_params.each_with_index do |consumption, index|
-        next if
-          consumption[:amount].between?(1, MAX_AMOUNT)
-
-        return render_bad_request(
-          detail: "must be a number between 1 and #{MAX_AMOUNT}",
-          source: {
-            pointer: "/data/#{index}/attributes/amount",
-          },
-        )
-      end
-
       consumptions = LicenseConsumptionService.call(
         account: current_account,
         license:,
-        consumptions: consumptions_params,
+        consumptions: consumption_params.map { it.reverse_merge(amount: 1) },
       )
 
       # NB(ezekg) consumptions are written asynchronously, in bulk
