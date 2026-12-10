@@ -35,6 +35,9 @@ permissions = %w[
 
   constraint.read
 
+  consumption.create
+  consumption.read
+
   engine.read
 
   entitlement.create
@@ -100,6 +103,11 @@ permissions = %w[
   machine.proofs.generate
   machine.read
   machine.update
+
+  meter.create
+  meter.delete
+  meter.read
+  meter.update
 
   package.create
   package.delete
@@ -255,6 +263,10 @@ events = %w[
   machine.owner.updated
   machine.proofs.generated
   machine.updated
+
+  meter.created
+  meter.deleted
+  meter.updated
 
   package.created
   package.deleted

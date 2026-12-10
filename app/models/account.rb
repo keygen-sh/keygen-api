@@ -59,6 +59,8 @@ class Account < ApplicationRecord
   has_many :entitlements, dependent: :destroy_async
   has_many :policy_entitlements, dependent: :destroy_async
   has_many :license_entitlements, dependent: :destroy_async
+  has_many :meters, dependent: :destroy_async
+  has_many :consumptions
   has_many :releases, dependent: :destroy_async
   has_many :release_engines, dependent: :destroy_async
   has_many :release_packages, dependent: :destroy_async
@@ -229,7 +231,7 @@ class Account < ApplicationRecord
   scope :dev,  -> { Keygen.self_hosted? ? none : subscribed_to(Plan.dev) }
 
   delegate :max_users, :max_policies, :max_licenses, :max_products, :max_reqs, :max_admins,
-    :request_log_retention_duration, :event_log_retention_duration,
+    :request_log_retention_duration, :event_log_retention_duration, :consumption_retention_duration,
     :max_storage, :max_transfer, :max_upload,
     :ent?, :std?, :dev?,
     to: :plan

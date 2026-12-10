@@ -8,6 +8,7 @@ RSpec::Matchers.define :allocate_less_than do |bytes|
   match do |block|
     @expected = bytes.to_i
 
+    result = nil
     report = MemoryProfiler.report(ignore_files: /rspec/) do
       # NOTE(ezekg) reenable GC because profiler disables it but we want
       #             to measure memory consumption under normal load, i.e.
@@ -15,7 +16,13 @@ RSpec::Matchers.define :allocate_less_than do |bytes|
       #             but rather total memory footprint w/ GC.
       GC.enable
 
-      block.call
+      # NB(ezekg) hold onto the result and disable GC again once the block is
+      #           done, otherwise a GC between here and the profiler walking
+      #           the heap can collect what the block allocated before it's
+      #           measured, e.g. we'd measure 0 bytes for a 50mb result.
+      result = block.call
+    ensure
+      GC.disable
     end
 
     @actual = report.total_allocated_memsize.to_i

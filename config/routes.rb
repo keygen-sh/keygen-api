@@ -247,6 +247,11 @@ Rails.application.routes.draw do
           scope module: :v1x5 do
             resource :user, only: %i[show update], as: :v1_5_user
           end
+
+          ee do
+            resources :consumptions, only: %i[index create]
+            resources :meters,       only: %i[index show]
+          end
         end
 
         member do
@@ -402,6 +407,7 @@ Rails.application.routes.draw do
       ee do
         resources :request_logs, path: 'request-logs', only: %i[index show]
         resources :event_logs, path: 'event-logs', only: %i[index show]
+        resources :meters
 
         resources :environments do
           scope module: 'environments/relationships' do
