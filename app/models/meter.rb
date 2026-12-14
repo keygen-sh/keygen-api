@@ -20,12 +20,6 @@ class Meter < ApplicationRecord
     NO_OVERAGE
   ].freeze
 
-  # the consumed total for a license, in terms of the meter's strategy
-  Usage = Data.define(:meter, :consumed) do
-    def remaining = (meter.limit - consumed if meter.limited?)
-    def count     = meter.decrement? ? remaining : consumed
-  end
-
   belongs_to :entitlement
   has_many :consumptions
   has_many :event_logs,

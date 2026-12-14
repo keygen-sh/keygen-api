@@ -17,7 +17,7 @@ module Api::V1::Licenses::Relationships
       authorize! meters,
         with: Licenses::MeterPolicy
 
-      render jsonapi: with_usage(meters)
+      render jsonapi: Meter::Usage.attach(meters, license:, account: current_account)
     end
 
     def show
@@ -25,23 +25,12 @@ module Api::V1::Licenses::Relationships
       authorize! meter,
         with: Licenses::MeterPolicy
 
-      render jsonapi: with_usage([meter]).sole
+      render jsonapi: Meter::Usage.attach(meter, license:, account: current_account)
     end
 
     private
 
     attr_reader :license
-
-    # attach the license's usage to each meter, using a single rollup query
-    def with_usage(meters)
-      totals = ConsumptionRollup.totals(account_id: current_account.id, license_id: license.id, meter_ids: meters.map(&:id))
-
-      meters.each do |meter|
-        meter.usage = Meter::Usage.new(meter:, consumed: totals.fetch(meter.id, 0))
-      end
-
-      meters
-    end
 
     def set_license
       scoped_licenses = authorized_scope(current_account.licenses)

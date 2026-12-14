@@ -90,29 +90,6 @@ describe Meter, type: :model do
     end
   end
 
-  describe Meter::Usage do
-    it 'should count up for an incrementing meter' do
-      usage = Meter::Usage.new(meter: build(:meter, :limited, account:), consumed: 30)
-
-      expect(usage.count).to eq 30
-      expect(usage.remaining).to eq 70
-    end
-
-    it 'should count down for a decrementing meter' do
-      usage = Meter::Usage.new(meter: build(:meter, :decrementing, account:), consumed: 30)
-
-      expect(usage.count).to eq 70
-      expect(usage.remaining).to eq 70
-    end
-
-    it 'should not have a remainder without a limit' do
-      usage = Meter::Usage.new(meter: build(:meter, account:), consumed: 30)
-
-      expect(usage.count).to eq 30
-      expect(usage.remaining).to be_nil
-    end
-  end
-
   describe 'License#meters' do
     let(:policy)  { create(:policy, account:) }
     let(:license) { create(:license, account:, policy:) }

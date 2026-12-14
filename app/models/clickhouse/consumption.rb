@@ -3,6 +3,19 @@
 class Consumption < ClickhouseRecord
   self.primary_key = 'id' # for associations
 
+  class Error < StandardError
+    attr_reader :index
+
+    def initialize(message, index:)
+      @index = index
+
+      super(message)
+    end
+  end
+
+  class MeterNotFoundError < Error; end
+  class LimitExceededError < Error; end
+
   include Keygen::EE::ProtectedClass[entitlements: %i[meters]]
   include Environmental
   include Accountable

@@ -3,7 +3,7 @@
 require 'rails_helper'
 require 'spec_helper'
 
-describe LicenseConsumptionService, :only_clickhouse do
+describe Consumption::Batch, :only_clickhouse, type: :model do
   let(:account) { create(:account) }
   let(:policy)  { create(:policy, account:) }
   let(:license) { create(:license, account:, policy:) }
@@ -17,7 +17,10 @@ describe LicenseConsumptionService, :only_clickhouse do
   end
 
   def consume(*consumptions)
-    described_class.call(account:, license:, consumptions: consumptions.map { |(meter, amount)| { meter_id: meter.id, amount: } })
+    license.consume!(
+      consumptions.map { |(meter, amount)| { meter_id: meter.id, amount: }.compact },
+      account:,
+    )
   end
 
   def total(meter) = ConsumptionRollup.totals(account_id: account.id, license_id: license.id, meter_ids: [meter.id]).fetch(meter.id, 0)
@@ -32,6 +35,23 @@ describe LicenseConsumptionService, :only_clickhouse do
     amounts = ConsumptionWorker.jobs.last(2).map { it['args'].sole['amount'] }
 
     expect(amounts).to eq [1, 2]
+  end
+
+  it 'should default amount to 1 when omitted' do
+    meter = create_meter
+
+    consumptions = consume([meter, nil])
+
+    expect(consumptions.sole.amount).to eq 1
+    expect(ConsumptionWorker.jobs.last['args'].sole['amount']).to eq 1
+  end
+
+  it 'should accept a single consumption hash' do
+    meter = create_meter
+
+    expect { license.consume!({ meter_id: meter.id, amount: 4 }, account:) }.to change { ConsumptionWorker.jobs.size }.by(1)
+
+    expect(ConsumptionWorker.jobs.last['args'].sole['amount']).to eq 4
   end
 
   it 'should queue consumptions without a ttl' do
@@ -82,7 +102,7 @@ describe LicenseConsumptionService, :only_clickhouse do
     detached = create(:meter, account:)
 
     expect {
-      expect { consume([attached, 1], [detached, 1]) }.to raise_error(LicenseConsumptionService::MeterNotFoundError) { |e|
+      expect { consume([attached, 1], [detached, 1]) }.to raise_error(Consumption::MeterNotFoundError) { |e|
         expect(e.index).to eq 1
       }
     }.to_not change { ConsumptionWorker.jobs.size }
@@ -91,7 +111,7 @@ describe LicenseConsumptionService, :only_clickhouse do
   it 'should not consume a meter from another account' do
     meter = create(:meter, account: create(:account))
 
-    expect { consume([meter, 1]) }.to raise_error LicenseConsumptionService::MeterNotFoundError
+    expect { consume([meter, 1]) }.to raise_error Consumption::MeterNotFoundError
   end
 
   context 'when persisting consumptions' do
@@ -110,7 +130,7 @@ describe LicenseConsumptionService, :only_clickhouse do
 
       consume([meter, 8])
 
-      expect { consume([meter, 3]) }.to raise_error LicenseConsumptionService::LimitExceededError
+      expect { consume([meter, 3]) }.to raise_error Consumption::LimitExceededError
       expect(total(meter)).to eq 8
     end
 
@@ -118,7 +138,7 @@ describe LicenseConsumptionService, :only_clickhouse do
       limited   = create_meter(:limited, limit: 10)
       unlimited = create_meter
 
-      expect { consume([unlimited, 5], [limited, 6], [limited, 6]) }.to raise_error(LicenseConsumptionService::LimitExceededError) { |e|
+      expect { consume([unlimited, 5], [limited, 6], [limited, 6]) }.to raise_error(Consumption::LimitExceededError) { |e|
         expect(e.index).to eq 1
       }
 
@@ -138,7 +158,7 @@ describe LicenseConsumptionService, :only_clickhouse do
 
       consume([meter, 10])
 
-      expect { consume([meter, 1]) }.to raise_error LicenseConsumptionService::LimitExceededError
+      expect { consume([meter, 1]) }.to raise_error Consumption::LimitExceededError
     end
 
     it 'should enforce limits against prior usage after the estimate expires' do
@@ -148,7 +168,7 @@ describe LicenseConsumptionService, :only_clickhouse do
 
       Rails.cache.clear
 
-      expect { consume([meter, 2]) }.to raise_error LicenseConsumptionService::LimitExceededError
+      expect { consume([meter, 2]) }.to raise_error Consumption::LimitExceededError
       expect { consume([meter, 1]) }.to_not raise_error
     end
 
@@ -159,11 +179,11 @@ describe LicenseConsumptionService, :only_clickhouse do
 
       license.license_entitlements.destroy_all
 
-      expect { consume([meter, 1]) }.to raise_error LicenseConsumptionService::MeterNotFoundError
+      expect { consume([meter, 1]) }.to raise_error Consumption::MeterNotFoundError
 
       create(:license_entitlement, account:, license:, entitlement: meter.entitlement)
 
-      expect { consume([meter, 2]) }.to raise_error LicenseConsumptionService::LimitExceededError
+      expect { consume([meter, 2]) }.to raise_error Consumption::LimitExceededError
     end
   end
 
@@ -173,7 +193,7 @@ describe LicenseConsumptionService, :only_clickhouse do
 
       consume([meter, 8])
 
-      expect { consume([meter, 3]) }.to raise_error LicenseConsumptionService::LimitExceededError
+      expect { consume([meter, 3]) }.to raise_error Consumption::LimitExceededError
       expect { consume([meter, 2]) }.to_not raise_error
     end
 
@@ -207,7 +227,7 @@ describe LicenseConsumptionService, :only_clickhouse do
 
       consume([meter, 1])
 
-      expect(Rails.cache.read("meters:usage:#{license.id}:#{meter.id}", raw: true)).to be_nil
+      expect(Rails.cache.read(Meter::Usage.cache_key(license, meter), raw: true)).to be_nil
     end
   end
 end

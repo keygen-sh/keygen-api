@@ -52,15 +52,11 @@ module Api::V1::Licenses::Relationships
       authorize! license,
         with: Licenses::ConsumptionPolicy
 
-      consumptions = LicenseConsumptionService.call(
-        account: current_account,
-        license:,
-        consumptions: consumption_params.map { it.reverse_merge(amount: 1) },
-      )
+      consumptions = license.consume!(consumption_params, account: current_account)
 
       # NB(ezekg) consumptions are written asynchronously, in bulk
       render jsonapi: consumptions, status: :accepted
-    rescue LicenseConsumptionService::MeterNotFoundError => e
+    rescue Consumption::MeterNotFoundError => e
       render_unprocessable_entity(
         detail: e.message,
         code: 'METER_NOT_FOUND',
@@ -68,7 +64,7 @@ module Api::V1::Licenses::Relationships
           pointer: "/data/#{e.index}/relationships/meter",
         },
       )
-    rescue LicenseConsumptionService::LimitExceededError => e
+    rescue Consumption::LimitExceededError => e
       render_unprocessable_entity(
         detail: e.message,
         code: 'METER_LIMIT_EXCEEDED',

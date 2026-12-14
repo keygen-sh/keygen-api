@@ -774,6 +774,10 @@ class License < ApplicationRecord
 
   def meters = Meter.where(account_id:, entitlement_id: entitlements.reorder(nil).select(:id))
 
+  def consume!(consumptions, account: self.account)
+    Consumption::Batch.new(account:, license: self, consumptions:).record!
+  end
+
   def entitled?(*entls)
     entls = entls.flatten.compact
     return true if
