@@ -78,7 +78,7 @@ describe Meter::Usage, type: :model do
 
         expect(ConsumptionRollup).to receive(:totals).once.and_call_original
 
-        result = described_class.attach([meter_a, meter_b, meter_c], license:, account:)
+        result = described_class.attach([meter_a, meter_b, meter_c], license:)
 
         expect(result).to eq [meter_a, meter_b, meter_c]
         expect(meter_a.usage).to eq described_class.new(meter: meter_a, consumed: 12)
@@ -91,7 +91,7 @@ describe Meter::Usage, type: :model do
 
         create(:consumption, account:, license:, meter:, amount: 7)
 
-        result = described_class.attach(meter, license:, account:)
+        result = described_class.attach(meter, license:)
 
         expect(result).to eq meter
         expect(meter.usage).to eq described_class.new(meter:, consumed: 7)
@@ -100,7 +100,7 @@ describe Meter::Usage, type: :model do
       it 'should not query rollups when given no meters' do
         expect(ConsumptionRollup).to_not receive(:totals)
 
-        expect(described_class.attach([], license:, account:)).to eq []
+        expect(described_class.attach([], license:)).to eq []
       end
     end
 
@@ -112,8 +112,8 @@ describe Meter::Usage, type: :model do
 
         expect(ConsumptionRollup).to receive(:totals).once.and_call_original
 
-        first  = described_class.estimate([meter], license:, account:)
-        second = described_class.estimate([meter], license:, account:)
+        first  = described_class.estimate([meter], license:)
+        second = described_class.estimate([meter], license:)
 
         expect(first[meter.id]).to eq described_class.new(meter:, consumed: 15)
         expect(second[meter.id]).to eq described_class.new(meter:, consumed: 15)
@@ -122,7 +122,7 @@ describe Meter::Usage, type: :model do
       it 'should return an empty hash when given no meters' do
         expect(ConsumptionRollup).to_not receive(:totals)
 
-        expect(described_class.estimate([], license:, account:)).to eq({})
+        expect(described_class.estimate([], license:)).to eq({})
       end
     end
 
@@ -130,10 +130,10 @@ describe Meter::Usage, type: :model do
       it 'should advance the cached estimate' do
         meter = create(:meter, :limited, account:, limit: 100)
 
-        described_class.estimate([meter], license:, account:)
+        described_class.estimate([meter], license:)
         described_class.increment(meter, license:, by: 5, expected: 5)
 
-        usages = described_class.estimate([meter], license:, account:)
+        usages = described_class.estimate([meter], license:)
 
         expect(usages[meter.id].consumed).to eq 5
       end

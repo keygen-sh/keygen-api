@@ -46,7 +46,6 @@ class Consumption
       enforced.each do |meter|
         Meter::Usage.increment(
           meter,
-          account:,
           license:,
           by: amounts[meter.id],
           expected: usages[meter.id].consumed + amounts[meter.id],
@@ -75,7 +74,7 @@ class Consumption
     def check_limits!(meters)
       amounts  = consumptions.group_by { it[:meter_id] }.transform_values { it.sum { it[:amount] } }
       enforced = meters.values.select(&:enforced?)
-      usages   = Meter::Usage.estimate(enforced, license:, account:)
+      usages   = Meter::Usage.estimate(enforced, license:)
 
       enforced.each do |meter|
         next unless

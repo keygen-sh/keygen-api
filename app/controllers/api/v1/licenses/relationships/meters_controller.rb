@@ -17,7 +17,7 @@ module Api::V1::Licenses::Relationships
       authorize! meters,
         with: Licenses::MeterPolicy
 
-      render jsonapi: Meter::Usage.attach(meters, license:, account: current_account)
+      render jsonapi: Meter::Usage.attach(meters, license:)
     end
 
     def show
@@ -25,7 +25,7 @@ module Api::V1::Licenses::Relationships
       authorize! meter,
         with: Licenses::MeterPolicy
 
-      render jsonapi: Meter::Usage.attach(meter, license:, account: current_account)
+      render jsonapi: Meter::Usage.attach(meter, license:)
     end
 
     private
