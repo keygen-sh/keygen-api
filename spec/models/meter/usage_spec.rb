@@ -53,6 +53,15 @@ describe Meter::Usage, type: :model do
     end
   end
 
+  describe '.cache_key' do
+    it 'should include the account ID, license ID, and meter ID' do
+      license = create(:license, account:)
+      meter   = create(:meter, account:)
+
+      expect(described_class.cache_key(license, meter)).to eq "meters:usage:#{account.id}:#{license.id}:#{meter.id}"
+    end
+  end
+
   context 'with clickhouse', :only_clickhouse do
     let(:license) { create(:license, account:) }
 

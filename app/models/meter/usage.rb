@@ -28,13 +28,13 @@ class Meter
     def hash = [meter, consumed].hash
 
     # attach exact rollup usage to one or more meters for a license, in a single query
-    def self.attach(meters, license:, account: license.account)
+    def self.attach(meters, license:, account: nil)
       records   = meters.is_a?(Meter) ? [meters] : meters
       meter_ids = records.map(&:id)
       return meters if
         meter_ids.empty?
 
-      totals = ConsumptionRollup.totals(account_id: account.id, license_id: license.id, meter_ids:)
+      totals = ConsumptionRollup.totals(account_id: account&.id || license.account_id, license_id: license.id, meter_ids:)
 
       records.each do |meter|
         meter.usage = new(meter:, consumed: totals.fetch(meter.id, 0))
@@ -44,13 +44,14 @@ class Meter
     end
 
     # cached usage estimates for the given meters, keyed by meter ID
-    def self.estimate(meters, license:, account: license.account)
+    def self.estimate(meters, license:, account: nil)
       return {} if
         meters.empty?
 
-      cached = Rails.cache.read_multi(*meters.map { cache_key(license, it) }, raw: true)
-      usages = meters.each_with_object({}) do |meter, hash|
-        consumed = cached[cache_key(license, meter)]
+      account_id = account&.id || license.account_id
+      cached     = Rails.cache.read_multi(*meters.map { cache_key(license, it, account_id:) }, raw: true)
+      usages     = meters.each_with_object({}) do |meter, hash|
+        consumed = cached[cache_key(license, meter, account_id:)]
         next if
           consumed.nil?
 
@@ -61,22 +62,22 @@ class Meter
       return usages if
         missing.empty?
 
-      totals = ConsumptionRollup.totals(account_id: account.id, license_id: license.id, meter_ids: missing.map(&:id))
+      totals = ConsumptionRollup.totals(account_id:, license_id: license.id, meter_ids: missing.map(&:id))
 
       missing.each do |meter|
         consumed         = totals.fetch(meter.id, 0)
         usages[meter.id] = new(meter:, consumed:)
 
         # NB(ezekg) never overwrite a fresher estimate from a concurrent request
-        Rails.cache.write(cache_key(license, meter), consumed, raw: true, unless_exist: true, expires_in: CACHE_TTL)
+        Rails.cache.write(cache_key(license, meter, account_id:), consumed, raw: true, unless_exist: true, expires_in: CACHE_TTL)
       end
 
       usages
     end
 
     # advance the cached usage estimate after consumptions have been accepted
-    def self.increment(meter, by:, expected:, license:)
-      key   = cache_key(license, meter)
+    def self.increment(meter, by:, expected:, license:, account: nil)
+      key   = cache_key(license, meter, account_id: account&.id || license.account_id)
       usage = Rails.cache.increment(key, by, expires_in: CACHE_TTL)
 
       # NB(ezekg) concurrent requests only ever push the estimate higher, so a lower
@@ -86,6 +87,6 @@ class Meter
         usage.nil? || usage < expected
     end
 
-    def self.cache_key(license, meter) = "meters:usage:#{license.id}:#{meter.id}"
+    def self.cache_key(license, meter, account_id: license.account_id) = "meters:usage:#{account_id}:#{license.id}:#{meter.id}"
   end
 end
