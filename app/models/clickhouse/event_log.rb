@@ -10,6 +10,7 @@ class EventLog < ClickhouseRecord
   include Limitable
   include Orderable
   include Pageable
+  include Searchable
 
   keyset_pagination do |scope, cursor:, size:, order:|
     if cursor.present?
@@ -69,82 +70,11 @@ class EventLog < ClickhouseRecord
     for_event_types(event)
   }
 
-  scope :search_request_id, -> (term) {
-    request_log_id = term.to_s
-    return none if
-      request_log_id.empty?
-
-    return where(request_log_id:) if
-      UUID_RE.match?(request_log_id)
-
-    where('ilike(request_log_id::String, ?)', "%#{sanitize_sql_like(request_log_id)}%")
-  }
-
-  scope :search_whodunnit, -> *terms {
-    case terms
-    in [Hash => params]
-      search_whodunnit(params.symbolize_keys.values_at(:type, :id))
-    in [[String | Symbol => type, String => id]]
-      search_whodunnit_type(type).search_whodunnit_id(id)
-    in [String | Symbol => type, String => id]
-      search_whodunnit_type(type).search_whodunnit_id(id)
-    in [String => id]
-      search_whodunnit_id(id)
-    else
-      none
-    end
-  }
-
-  scope :search_whodunnit_type, -> (term) {
-    whodunnit_type = term.to_s.underscore.classify
-    return none if
-      whodunnit_type.empty?
-
-    where(whodunnit_type:)
-  }
-
-  scope :search_whodunnit_id, -> (term) {
-    whodunnit_id = term.to_s
-    return none if
-      whodunnit_id.empty?
-
-    return where(whodunnit_id:) if
-      UUID_RE.match?(whodunnit_id)
-
-    where('ilike(whodunnit_id::String, ?)', "%#{sanitize_sql_like(whodunnit_id)}%")
-  }
-
-  scope :search_resource, -> *terms {
-    case terms
-    in [Hash => params]
-      search_resource(params.symbolize_keys.values_at(:type, :id))
-    in [[String | Symbol => type, String => id]]
-      search_resource_type(type).search_resource_id(id)
-    in [String | Symbol => type, String => id]
-      search_resource_type(type).search_resource_id(id)
-    in [String => id]
-      search_resource_id(id)
-    else
-      none
-    end
-  }
-
-  scope :search_resource_type, -> (term) {
-    resource_type = term.to_s.underscore.classify
-    return none if
-      resource_type.empty?
-
-    where(resource_type:)
-  }
-
-  scope :search_resource_id, -> (term) {
-    resource_id = term.to_s
-    return none if
-      resource_id.empty?
-
-    return where(resource_id:) if
-      UUID_RE.match?(resource_id)
-
-    where('ilike(resource_id::String, ?)', "%#{sanitize_sql_like(resource_id)}%")
-  }
+  searchable :request_id,     using: :uuid, column: :request_log_id
+  searchable :whodunnit,      using: :polymorphic
+  searchable :whodunnit_type, using: :exact, transform: -> { it.underscore.classify }
+  searchable :whodunnit_id,   using: :uuid
+  searchable :resource,       using: :polymorphic
+  searchable :resource_type,  using: :exact, transform: -> { it.underscore.classify }
+  searchable :resource_id,    using: :uuid
 end

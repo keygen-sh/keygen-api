@@ -10,6 +10,7 @@ class User < ApplicationRecord
   include Limitable
   include Orderable
   include Pageable
+  include Searchable
   include Roleable
   include Diffable
 
@@ -172,110 +173,20 @@ class User < ApplicationRecord
         .reorder(:email, :created_at)
   }
 
-  scope :search_id, -> (term) {
-    identifier = term.to_s
-    return none if
-      identifier.empty?
-
-    return where(id: identifier) if
-      UUID_RE.match?(identifier)
-
-    where('users.id::text ILIKE ?', "%#{sanitize_sql_like(identifier)}%")
-  }
-
-  scope :search_email, -> (term) {
-    return none if
-      term.blank?
-
-    where('users.email ILIKE ?', "%#{sanitize_sql_like(term)}%")
-  }
-
-  scope :search_first_name, -> (term) {
-    return none if
-      term.blank?
-
-    where('users.first_name ILIKE ?', "%#{sanitize_sql_like(term)}%")
-  }
-
-  scope :search_last_name, -> (term) {
-    return none if
-      term.blank?
-
-    where('users.last_name ILIKE ?', "%#{sanitize_sql_like(term)}%")
-  }
-
-  scope :search_full_name, -> (term) {
-    first_name, last_name = term.to_s.split(' ', 2)
+  searchable :id,         using: :uuid
+  searchable :email,      using: :ilike
+  searchable :first_name, using: :ilike
+  searchable :last_name,  using: :ilike
+  searchable :full_name do |term|
+    first_name, last_name = term.split(' ', 2)
 
     search_first_name(first_name).search_last_name(last_name)
-  }
-
-  scope :search_name, -> (term) {
+  end
+  searchable :name do |term|
     search_full_name(term)
-  }
-
-  scope :search_metadata, -> (terms) {
-    # FIXME(ezekg) Duplicated code for licenses, users, and machines.
-    # FIXME(ezekg) Need to figure out a better way to do this. We need to be able
-    #              to search for the original string values and type cast, since
-    #              HTTP querystring parameters are strings.
-    #
-    #              Example we need to be able to search for:
-    #
-    #                { metadata: { external_id: "1624214616", internal_id: 1 } }
-    #
-    terms.reduce(self) do |scope, (key, value)|
-      search_key       = key.to_s.underscore.parameterize(separator: '_')
-      before_type_cast = { search_key => value }
-      after_type_cast  =
-        case value
-        when 'true'
-          { search_key => true }
-        when 'false'
-          { search_key => false }
-        when 'null'
-          { search_key => nil }
-        when /^\d+$/
-          { search_key => value.to_i }
-        when /^\d+\.\d+$/
-          { search_key => value.to_f }
-        else
-          { search_key => value }
-        end
-
-      scope.where('"users"."metadata" @> ?', before_type_cast.to_json)
-        .or(
-          scope.where('"users"."metadata" @> ?', after_type_cast.to_json)
-        )
-    end
-  }
-
-  scope :search_role, -> (term) {
-    role_identifier = term.to_s
-    return none if
-      role_identifier.empty?
-
-    return joins(:role).where(role: { id: role_identifier }) if
-      UUID_RE.match?(role_identifier)
-
-    scope = joins(:role).where('roles.name ILIKE ?', "%#{sanitize_sql_like(role_identifier)}%")
-    return scope unless
-      UUID_CHAR_RE.match?(role_identifier)
-
-    scope.or(
-      joins(:role).where(<<~SQL.squish, role_identifier.gsub(SANITIZE_TSV_RE, ' '))
-        to_tsvector('simple', roles.id::text)
-        @@
-        to_tsquery(
-          'simple',
-          ''' ' ||
-          ?     ||
-          ' ''' ||
-          ':*'
-        )
-      SQL
-    )
-  }
+  end
+  searchable :metadata,   using: :metadata
+  searchable :role,       using: :association, column: :name
 
   scope :with_metadata, -> (meta) { search_metadata meta }
   scope :with_roles, -> (*roles) { joins(:role).where roles: { name: roles.flatten.map { |r| r.to_s.underscore } } }

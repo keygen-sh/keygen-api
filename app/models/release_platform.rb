@@ -6,6 +6,7 @@ class ReleasePlatform < ApplicationRecord
   include Limitable
   include Orderable
   include Pageable
+  include Searchable
 
   has_many :artifacts,
     class_name: 'ReleaseArtifact',
@@ -34,30 +35,9 @@ class ReleasePlatform < ApplicationRecord
 
   before_create -> { self.key = key&.downcase&.strip }
 
-  scope :search_id, -> (term) {
-    identifier = term.to_s
-    return none if
-      identifier.empty?
-
-    return where(id: identifier) if
-      UUID_RE.match?(identifier)
-
-    where('release_platforms.id::text ILIKE ?', "%#{sanitize_sql_like(identifier)}%")
-  }
-
-  scope :search_key, -> (term) {
-    return none if
-      term.blank?
-
-    where('release_platforms.key ILIKE ?', "%#{sanitize_sql_like(term)}%")
-  }
-
-  scope :search_name, -> (term) {
-    return none if
-      term.blank?
-
-    where('release_platforms.name ILIKE ?', "%#{sanitize_sql_like(term)}%")
-  }
+  searchable :id,   using: :uuid
+  searchable :key,  using: :ilike
+  searchable :name, using: :ilike
 
   scope :for_environment, -> environment, strict: environment.nil? {
     joins(:artifacts)

@@ -11,6 +11,7 @@ class License < ApplicationRecord
   include Orderable
   include Tokenable
   include Pageable
+  include Searchable
   include Roleable
   include Diffable
 
@@ -305,174 +306,15 @@ class License < ApplicationRecord
     allow_nil: true,
     if: -> { max_users_override? }
 
-  scope :search_id, -> (term) {
-    identifier = term.to_s
-    return none if
-      identifier.empty?
-
-    return where(id: identifier) if
-      UUID_RE.match?(identifier)
-
-    where('licenses.id::text ILIKE ?', "%#{sanitize_sql_like(identifier)}%")
-  }
-
-  scope :search_key,  -> key  { where(key:) }
-  scope :search_name, -> term {
-    return none if
-      term.blank?
-
-    where('licenses.name ILIKE ?', "%#{sanitize_sql_like(term)}%")
-  }
-
-  scope :search_metadata, -> (terms) {
-    # FIXME(ezekg) Duplicated code for licenses, users, and machines.
-    # FIXME(ezekg) Need to figure out a better way to do this. We need to be able
-    #              to search for the original string values and type cast, since
-    #              HTTP querystring parameters are strings.
-    #
-    #              Example we need to be able to search for:
-    #
-    #                { metadata: { external_id: "1624214616", internal_id: 1 } }
-    #
-    terms.reduce(self) do |scope, (key, value)|
-      search_key       = key.to_s.underscore.parameterize(separator: '_')
-      before_type_cast = { search_key => value }
-      after_type_cast  =
-        case value
-        when 'true'
-          { search_key => true }
-        when 'false'
-          { search_key => false }
-        when 'null'
-          { search_key => nil }
-        when /^\d+$/
-          { search_key => value.to_i }
-        when /^\d+\.\d+$/
-          { search_key => value.to_f }
-        else
-          { search_key => value }
-        end
-
-      scope.where('licenses.metadata @> ?', before_type_cast.to_json)
-        .or(
-          scope.where('licenses.metadata @> ?', after_type_cast.to_json)
-        )
-    end
-  }
-
-  scope :search_owner, -> (term) {
-    owner_identifier = term.to_s
-    return none if
-      owner_identifier.empty?
-
-    return where(user_id: owner_identifier) if
-      UUID_RE.match?(owner_identifier)
-
-    scope = joins(:owner).where(owner: { email: owner_identifier })
-                         .or(
-                           joins(:owner).where('owner.email ILIKE ?', "%#{sanitize_sql_like(owner_identifier)}%"),
-                         )
-    return scope unless
-      UUID_CHAR_RE.match?(owner_identifier)
-
-    scope.or(
-      joins(:owner).where(<<~SQL.squish, owner_identifier.gsub(SANITIZE_TSV_RE, ' '))
-        to_tsvector('simple', owner.id::text)
-        @@
-        to_tsquery(
-          'simple',
-          ''' ' ||
-          ?     ||
-          ' ''' ||
-          ':*'
-        )
-      SQL
-    )
-  }
-
-  scope :search_user, -> (term) {
-    user_identifier = term.to_s
-    return none if
-      user_identifier.empty?
-
-    return joins(:users).where(users: { id: user_identifier }) if
-      UUID_RE.match?(user_identifier)
-
-    scope = joins(:users).where(users: { email: user_identifier })
-                         .or(
-                           joins(:users).where('users.email ILIKE ?', "%#{sanitize_sql_like(user_identifier)}%"),
-                         )
-    return scope unless
-      UUID_CHAR_RE.match?(user_identifier)
-
-    scope.or(
-      joins(:users).where(<<~SQL.squish, user_identifier.gsub(SANITIZE_TSV_RE, ' '))
-        to_tsvector('simple', users.id::text)
-        @@
-        to_tsquery(
-          'simple',
-          ''' ' ||
-          ?     ||
-          ' ''' ||
-          ':*'
-        )
-      SQL
-    )
-  }
-
-  scope :search_product, -> (term) {
-    product_identifier = term.to_s
-    return none if
-      product_identifier.empty?
-
-    return joins(:policy).where(policy: { product_id: product_identifier }) if
-      UUID_RE.match?(product_identifier)
-
-    scope = joins(policy: :product).where('products.name ILIKE ?', "%#{sanitize_sql_like(product_identifier)}%")
-    return scope unless
-      UUID_CHAR_RE.match?(product_identifier)
-
-    scope.or(
-      joins(policy: :product).where(<<~SQL.squish, product_identifier.gsub(SANITIZE_TSV_RE, ' '))
-        to_tsvector('simple', products.id::text)
-        @@
-        to_tsquery(
-          'simple',
-          ''' ' ||
-          ?     ||
-          ' ''' ||
-          ':*'
-        )
-      SQL
-    )
-  }
-
-  scope :search_policy, -> (term) {
-    policy_identifier = term.to_s
-    return none if
-      policy_identifier.empty?
-
-    return where(policy_id: policy_identifier) if
-      UUID_RE.match?(policy_identifier)
-
-    scope = joins(:policy).where('policies.name ILIKE ?', "%#{sanitize_sql_like(policy_identifier)}%")
-    return scope unless
-      UUID_CHAR_RE.match?(policy_identifier)
-
-    scope.or(
-      joins(:policy).where(<<~SQL.squish, policy_identifier.gsub(SANITIZE_TSV_RE, ' '))
-        to_tsvector('simple', policy_id::text)
-        @@
-        to_tsquery(
-          'simple',
-          ''' ' ||
-          ?     ||
-          ' ''' ||
-          ':*'
-        )
-      SQL
-    )
-  }
+  searchable :id,       using: :uuid
+  searchable :key,      using: :exact
+  searchable :name,     using: :ilike
+  searchable :metadata, using: :metadata
+  searchable :owner,    using: :association, column: :email, table: :owner, foreign_key: :user_id, exact: true
+  searchable :user,     using: :association, association: :users, column: :email, exact: true
+  searchable :product,  using: :association, association: { policy: :product }, table: :products, column: :name,
+                        by_id: -> (id) { joins(:policy).where(policy: { product_id: id }) }
+  searchable :policy,   using: :association, column: :name, foreign_key: :policy_id
 
   scope :active, -> (start_date = 90.days.ago) {
     # exclude licenses owned by banned users (if any)

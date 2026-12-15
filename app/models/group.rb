@@ -5,6 +5,7 @@ class Group < ApplicationRecord
   include Limitable
   include Orderable
   include Pageable
+  include Searchable
 
   has_many :group_permissions
   has_many :permissions,
@@ -56,21 +57,6 @@ class Group < ApplicationRecord
     joins(:machines).where(machines: { id: m })
   }
 
-  scope :search_id, -> (term) {
-    identifier = term.to_s
-    return none if
-      identifier.empty?
-
-    return where(id: identifier) if
-      UUID_RE.match?(identifier)
-
-    where('groups.id::text ILIKE ?', "%#{sanitize_sql_like(identifier)}%")
-  }
-
-  scope :search_name, -> (term) {
-    return none if
-      term.blank?
-
-    where('groups.name ILIKE ?', "%#{sanitize_sql_like(term)}%")
-  }
+  searchable :id,   using: :uuid
+  searchable :name, using: :ilike
 end

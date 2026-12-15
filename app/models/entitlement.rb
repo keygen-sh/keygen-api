@@ -7,6 +7,7 @@ class Entitlement < ApplicationRecord
   include Limitable
   include Orderable
   include Pageable
+  include Searchable
   include Diffable
 
   has_many :license_entitlements, dependent: :delete_all
@@ -53,30 +54,9 @@ class Entitlement < ApplicationRecord
     end
   }
 
-  scope :search_id, -> (term) {
-    identifier = term.to_s
-    return none if
-      identifier.empty?
-
-    return where(id: identifier) if
-      UUID_RE.match?(identifier)
-
-    where('entitlements.id::text ILIKE ?', "%#{sanitize_sql_like(identifier)}%")
-  }
-
-  scope :search_code, -> (term) {
-    return none if
-      term.blank?
-
-    where('entitlements.code ILIKE ?', "%#{sanitize_sql_like(term)}%")
-  }
-
-  scope :search_name, -> (term) {
-    return none if
-      term.blank?
-
-    where('entitlements.name ILIKE ?', "%#{sanitize_sql_like(term)}%")
-  }
+  searchable :id,   using: :uuid
+  searchable :code, using: :ilike
+  searchable :name, using: :ilike
 
   ##
   # codes returns the codes of the entitlements.

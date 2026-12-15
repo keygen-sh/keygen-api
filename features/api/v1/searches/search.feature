@@ -2301,6 +2301,170 @@ Feature: Search
     And sidekiq should have 0 "event-log" jobs
     And sidekiq should have 0 "request-log" jobs
 
+  @clickhouse
+  Scenario: Admin performs a search by request log type on requestor hash
+    Given I am an admin of account "test1"
+    And the current account is "test1"
+    And the current account has 1 "user"
+    And the current account has 10 "request-logs"
+    And the current account has 1 "request-log" with the following attributes:
+      """
+      {
+        "requestorId": "a499bb93-9902-4b52-8a04-76944ad7f660",
+        "requestorType": "User"
+      }
+      """
+    And the current account has 1 "request-log" with the following attributes:
+      """
+      {
+        "requestorId": "a499bb93-9902-4b52-8a04-76944ad7f660",
+        "requestorType": "License"
+      }
+      """
+    And I use an authentication token
+    When I send a POST request to "/accounts/test1/search" with the following:
+      """
+      {
+        "meta": {
+          "type": "request-log",
+          "query": {
+            "requestor": {
+              "type": "license",
+              "id": "a499bb93-9902-4b52-8a04-76944ad7f660"
+            }
+          }
+        }
+      }
+      """
+    Then the response status should be "200"
+    And the response body should be an array with 1 "request-log"
+    And sidekiq should have 0 "webhook" jobs
+    And sidekiq should have 0 "event-log" jobs
+    And sidekiq should have 0 "request-log" jobs
+
+  @clickhouse
+  Scenario: Admin performs a search by request log type on method with a hash value
+    Given I am an admin of account "test1"
+    And the current account is "test1"
+    And I use an authentication token
+    When I send a POST request to "/accounts/test1/search" with the following:
+      """
+      {
+        "meta": {
+          "type": "request-logs",
+          "query": {
+            "method": {
+              "eq": "POST"
+            }
+          }
+        }
+      }
+      """
+    Then the response status should be "400"
+    And the first error should have the following properties:
+      """
+      {
+        "title": "Bad request",
+        "detail": "search query for 'method' must be a string",
+        "source": {
+          "pointer": "/meta/query/method"
+        }
+      }
+      """
+    And sidekiq should have 0 "webhook" jobs
+    And sidekiq should have 0 "event-log" jobs
+    And sidekiq should have 0 "request-log" jobs
+
+  @clickhouse
+  Scenario: Admin performs a search by request log type on method with an array value
+    Given I am an admin of account "test1"
+    And the current account is "test1"
+    And I use an authentication token
+    When I send a POST request to "/accounts/test1/search" with the following:
+      """
+      {
+        "meta": {
+          "type": "request-logs",
+          "query": {
+            "method": ["GET", "POST"]
+          }
+        }
+      }
+      """
+    Then the response status should be "400"
+    And the first error should have the following properties:
+      """
+      {
+        "title": "Bad request",
+        "detail": "search query for 'method' must be a string",
+        "source": {
+          "pointer": "/meta/query/method"
+        }
+      }
+      """
+    And sidekiq should have 0 "webhook" jobs
+    And sidekiq should have 0 "event-log" jobs
+    And sidekiq should have 0 "request-log" jobs
+
+  @clickhouse
+  Scenario: Admin performs a search by request log type on status with a hash value
+    Given I am an admin of account "test1"
+    And the current account is "test1"
+    And I use an authentication token
+    When I send a POST request to "/accounts/test1/search" with the following:
+      """
+      {
+        "meta": {
+          "type": "request-logs",
+          "query": {
+            "status": {
+              "eq": 200
+            }
+          }
+        }
+      }
+      """
+    Then the response status should be "400"
+    And the first error should have the following properties:
+      """
+      {
+        "title": "Bad request",
+        "detail": "search query for 'status' must be a string or integer",
+        "source": {
+          "pointer": "/meta/query/status"
+        }
+      }
+      """
+    And sidekiq should have 0 "webhook" jobs
+    And sidekiq should have 0 "event-log" jobs
+    And sidekiq should have 0 "request-log" jobs
+
+  @clickhouse
+  Scenario: Admin performs a search by request log type on method with a nil value
+    Given I am an admin of account "test1"
+    And the current account is "test1"
+    And the current account has 1 "request-log" with the following attributes:
+      """
+      { "method": "POST" }
+      """
+    And I use an authentication token
+    When I send a POST request to "/accounts/test1/search" with the following:
+      """
+      {
+        "meta": {
+          "type": "request-logs",
+          "query": {
+            "method": null
+          }
+        }
+      }
+      """
+    Then the response status should be "200"
+    And the response body should be an array with 0 "request-logs"
+    And sidekiq should have 0 "webhook" jobs
+    And sidekiq should have 0 "event-log" jobs
+    And sidekiq should have 0 "request-log" jobs
+
   Scenario: Admin performs a search by package type on ID (full)
     Given I am an admin of account "test1"
     And the current account is "test1"
@@ -2939,6 +3103,68 @@ Feature: Search
       """
     Then the response status should be "200"
     And the response body should be an array with 0 "users"
+    And sidekiq should have 0 "webhook" jobs
+    And sidekiq should have 0 "event-log" jobs
+    And sidekiq should have 0 "request-log" jobs
+
+  Scenario: Admin performs a search with a hash value
+    Given I am an admin of account "test1"
+    And the current account is "test1"
+    And I use an authentication token
+    When I send a POST request to "/accounts/test1/search" with the following:
+      """
+      {
+        "meta": {
+          "type": "users",
+          "query": {
+            "email": {
+              "eq": "test@keygen.example"
+            }
+          }
+        }
+      }
+      """
+    Then the response status should be "400"
+    And the first error should have the following properties:
+      """
+      {
+        "title": "Bad request",
+        "detail": "search query for 'email' must be a string",
+        "source": {
+          "pointer": "/meta/query/email"
+        }
+      }
+      """
+    And sidekiq should have 0 "webhook" jobs
+    And sidekiq should have 0 "event-log" jobs
+    And sidekiq should have 0 "request-log" jobs
+
+  Scenario: Admin performs a search with an array value
+    Given I am an admin of account "test1"
+    And the current account is "test1"
+    And I use an authentication token
+    When I send a POST request to "/accounts/test1/search" with the following:
+      """
+      {
+        "meta": {
+          "type": "users",
+          "query": {
+            "email": ["test@keygen.example"]
+          }
+        }
+      }
+      """
+    Then the response status should be "400"
+    And the first error should have the following properties:
+      """
+      {
+        "title": "Bad request",
+        "detail": "search query for 'email' must be a string",
+        "source": {
+          "pointer": "/meta/query/email"
+        }
+      }
+      """
     And sidekiq should have 0 "webhook" jobs
     And sidekiq should have 0 "event-log" jobs
     And sidekiq should have 0 "request-log" jobs
