@@ -5,12 +5,10 @@ module Api::V1
     use_read_replica
     use_clickhouse if: :clickhouse_query?
 
-    class UnsupportedSearchOperationError < StandardError; end
     class UnsupportedSearchTypeError < StandardError; end
     class EmptyQueryError < StandardError; end
 
     SEARCH_MIN_QUERY_SIZE = 3.freeze
-    SEARCH_OPS            = %i[AND OR].freeze
     SEARCH_MODELS         = [
       'Entitlement',
       'RequestLog',
@@ -48,14 +46,11 @@ module Api::V1
     }
     def search
       query, type = search_meta.fetch_values(:query, :type)
-      op          = search_meta.fetch(:op) { :and }.to_s.upcase.to_sym
+      op          = search_meta.fetch(:op, 'and').downcase.to_sym
       model_name  = SEARCH_MAPPING.fetch(type.underscore.pluralize) { type.underscore.classify }
 
       raise EmptyQueryError if
         query.empty?
-
-      raise UnsupportedSearchOperationError unless
-        SEARCH_OPS.include?(op)
 
       raise UnsupportedSearchTypeError unless
         SEARCH_MODELS.include?(model_name)
@@ -71,7 +66,7 @@ module Api::V1
       authorize! model,
         with: SearchPolicy
 
-      Keygen.logger.info { "[searches.search] account_id=#{current_account.id} search_type=#{type} search_query=#{query} search_op=#{op}" }
+      Keygen.logger.info { "[searches.search] account_id=#{current_account.id} search_type=#{type} search_query=#{query} search_op=#{op.upcase}" }
 
       scope          = model.for_account(current_account).search(query, op:, min_length: SEARCH_MIN_QUERY_SIZE)
       search_results = apply_pagination(authorized_scope(apply_scopes(scope)))
@@ -81,8 +76,8 @@ module Api::V1
       Keygen.logger.info { "[searches.search] account_id=#{current_account.id} search_results=#{search_results.count}" }
 
       render jsonapi: search_results
-    rescue UnsupportedSearchOperationError
-      render_bad_request(detail: "search operation '#{op}' is not supported", source: { pointer: "/meta/op" })
+    rescue Searchable::UnsupportedOperationError => e
+      render_bad_request(detail: "search operation '#{e.op.upcase}' is not supported", source: { pointer: "/meta/op" })
     rescue UnsupportedSearchTypeError
       render_bad_request(detail: "search type '#{type.camelize(:lower)}' is not supported", source: { pointer: "/meta/type" })
     rescue EmptyQueryError
@@ -93,13 +88,7 @@ module Api::V1
         source: { pointer: "/meta/query/#{e.field.to_s.camelize(:lower)}" },
       )
     rescue Searchable::InvalidTermError => e
-      pointer = if e.key.present?
-                  "/meta/query/#{e.field.to_s.camelize(:lower)}/#{e.key.to_s.camelize(:lower)}"
-                else
-                  "/meta/query/#{e.field.to_s.camelize(:lower)}"
-                end
-
-      render_bad_request(detail: e.message, source: { pointer: })
+      render_bad_request(detail: e.message, source: { pointer: "/meta/query/#{e.path.join('/')}" })
     end
 
     def clickhouse_query?

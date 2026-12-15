@@ -342,6 +342,39 @@ Feature: Search
     And sidekiq should have 0 "event-log" jobs
     And sidekiq should have 0 "request-log" jobs
 
+  Scenario: Admin performs a search with a nested metadata query that is too small
+    Given I am an admin of account "test1"
+    And the current account is "test1"
+    And the current account has 10 "licenses"
+    And I use an authentication token
+    When I send a POST request to "/accounts/test1/search" with the following:
+      """
+      {
+        "meta": {
+          "type": "licenses",
+          "query": {
+            "metadata": {
+              "tags": ["foo", "ba"]
+            }
+          }
+        }
+      }
+      """
+    Then the response status should be "400"
+    And the first error should have the following properties:
+      """
+      {
+        "title": "Bad request",
+        "detail": "search query for 'tags' is too small (minimum 3 characters)",
+        "source": {
+          "pointer": "/meta/query/metadata/tags"
+        }
+      }
+      """
+    And sidekiq should have 0 "webhook" jobs
+    And sidekiq should have 0 "event-log" jobs
+    And sidekiq should have 0 "request-log" jobs
+
   Scenario: Admin performs a search by an unsearchable type "accounts"
     Given I am an admin of account "test1"
     And the current account is "test1"
@@ -1300,6 +1333,53 @@ Feature: Search
           "type": "licenses",
           "query": {
             "policy": "Premium"
+          }
+        }
+      }
+      """
+    Then the response status should be "200"
+    And the response body should be an array with 2 "licenses"
+    And sidekiq should have 0 "webhook" jobs
+    And sidekiq should have 0 "event-log" jobs
+    And sidekiq should have 0 "request-log" jobs
+
+  Scenario: Admin performs a search by license type on the policy relationship by partial ID
+    Given I am an admin of account "test1"
+    And the current account is "test1"
+    And the current account has 2 "policies"
+    And the first "policy" has the following attributes:
+      """
+      {
+        "id": "c0ffee00-55cb-43d4-ac09-3a2c0e7f0a4f"
+      }
+      """
+    And the current account has 3 "licenses"
+    And the first "license" has the following attributes:
+      """
+      {
+        "policyId": "$policies[0]"
+      }
+      """
+    And the second "license" has the following attributes:
+      """
+      {
+        "policyId": "$policies[1]"
+      }
+      """
+    And the third "license" has the following attributes:
+      """
+      {
+        "policyId": "$policies[0]"
+      }
+      """
+    And I use an authentication token
+    When I send a POST request to "/accounts/test1/search" with the following:
+      """
+      {
+        "meta": {
+          "type": "licenses",
+          "query": {
+            "policy": "c0ffee00"
           }
         }
       }
@@ -2338,6 +2418,77 @@ Feature: Search
       """
     Then the response status should be "200"
     And the response body should be an array with 1 "request-log"
+    And sidekiq should have 0 "webhook" jobs
+    And sidekiq should have 0 "event-log" jobs
+    And sidekiq should have 0 "request-log" jobs
+
+  @clickhouse
+  Scenario: Admin performs a search by request log type on requestor hash with an ID that is too small
+    Given I am an admin of account "test1"
+    And the current account is "test1"
+    And the current account has 10 "request-logs"
+    And I use an authentication token
+    When I send a POST request to "/accounts/test1/search" with the following:
+      """
+      {
+        "meta": {
+          "type": "request-log",
+          "query": {
+            "requestor": {
+              "type": "license",
+              "id": "a4"
+            }
+          }
+        }
+      }
+      """
+    Then the response status should be "400"
+    And the first error should have the following properties:
+      """
+      {
+        "title": "Bad request",
+        "detail": "search query for 'id' is too small (minimum 3 characters)",
+        "source": {
+          "pointer": "/meta/query/requestor/id"
+        }
+      }
+      """
+    And sidekiq should have 0 "webhook" jobs
+    And sidekiq should have 0 "event-log" jobs
+    And sidekiq should have 0 "request-log" jobs
+
+  @clickhouse
+  Scenario: Admin performs a search by request log type using the OR operator
+    Given I am an admin of account "test1"
+    And the current account is "test1"
+    And the current account has 2 "request-logs" with the following attributes:
+      """
+      { "method": "GET", "status": 200 }
+      """
+    And the current account has 1 "request-log" with the following attributes:
+      """
+      { "method": "POST", "status": 404 }
+      """
+    And the current account has 3 "request-logs" with the following attributes:
+      """
+      { "method": "POST", "status": 201 }
+      """
+    And I use an authentication token
+    When I send a POST request to "/accounts/test1/search" with the following:
+      """
+      {
+        "meta": {
+          "type": "request-log",
+          "op": "OR",
+          "query": {
+            "method": "GET",
+            "status": 404
+          }
+        }
+      }
+      """
+    Then the response status should be "200"
+    And the response body should be an array with 3 "request-logs"
     And sidekiq should have 0 "webhook" jobs
     And sidekiq should have 0 "event-log" jobs
     And sidekiq should have 0 "request-log" jobs

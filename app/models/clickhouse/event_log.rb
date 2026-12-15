@@ -70,11 +70,7 @@ class EventLog < ClickhouseRecord
     for_event_types(event)
   }
 
-  searchable :request_id,     using: :uuid, column: :request_log_id
-  searchable :whodunnit,      using: :polymorphic
-  searchable :whodunnit_type, using: :exact, transform: -> { it.underscore.classify }
-  searchable :whodunnit_id,   using: :uuid
-  searchable :resource,       using: :polymorphic
-  searchable :resource_type,  using: :exact, transform: -> { it.underscore.classify }
-  searchable :resource_id,    using: :uuid
+  searchable :request,   using: :uuid, column: :request_log_id
+  searchable :whodunnit, using: :polymorphic
+  searchable :resource,  using: :polymorphic
 end

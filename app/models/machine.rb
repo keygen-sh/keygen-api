@@ -377,11 +377,10 @@ class Machine < ApplicationRecord
   searchable :fingerprint, using: :ilike
   searchable :name,        using: :ilike
   searchable :metadata,    using: :metadata
-  searchable :license,     using: :association, column: :name, foreign_key: :license_id
+  searchable :license,     using: :association, column: :name
   searchable :owner,       using: :association, column: :email, table: :owner, exact: true
-  searchable :user,        using: :association, association: :users, column: :email, exact: true
-  searchable :product,     using: :association, association: { policy: :product }, table: :products, column: :name,
-                           by_id: -> (id) { joins(:policy).where(policy: { product_id: id }) }
+  searchable :user,        using: :association, column: :email, association: :users, exact: true
+  searchable :product,     using: :association, column: :name
   searchable :policy,      using: :association, column: :name
 
   scope :with_metadata, -> (meta) { search_metadata meta }

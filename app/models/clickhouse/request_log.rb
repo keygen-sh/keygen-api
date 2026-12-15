@@ -54,15 +54,11 @@ class RequestLog < ClickhouseRecord
     select(column_names - %w[request_headers request_body response_headers response_body response_signature])
   }
 
-  searchable :id,             using: :uuid
-  searchable :requestor,      using: :polymorphic
-  searchable :requestor_type, using: :exact, transform: -> { it.underscore.classify }
-  searchable :requestor_id,   using: :uuid
-  searchable :resource,       using: :polymorphic
-  searchable :resource_type,  using: :exact, transform: -> { it.underscore.classify }
-  searchable :resource_id,    using: :uuid
-  searchable :method,         using: :exact, transform: :upcase
-  searchable :status,         using: :exact, type: %i[string integer]
-  searchable :url,            using: :like
-  searchable :ip,             using: :prefix
+  searchable :id,        using: :uuid
+  searchable :requestor, using: :polymorphic
+  searchable :resource,  using: :polymorphic
+  searchable :method,    using: :exact, transform: :upcase
+  searchable :status,    using: :exact, accepts: [String, Integer]
+  searchable :url,       using: :like
+  searchable :ip,        using: :prefix
 end

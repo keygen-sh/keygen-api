@@ -11,7 +11,6 @@ class ApplicationRecord < ActiveRecord::Base
                        end
 
   EXCLUDED_ALIASES = %w[actions action].freeze
-  SANITIZE_TSV_RE  = /['?\\:‘’|&!*]/.freeze
 
   # FIXME(ezekg) Not sure why this isn't already happening by Rails?
   #              We could also do def destroying? = _destroy.

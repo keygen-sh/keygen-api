@@ -310,11 +310,10 @@ class License < ApplicationRecord
   searchable :key,      using: :exact
   searchable :name,     using: :ilike
   searchable :metadata, using: :metadata
-  searchable :owner,    using: :association, column: :email, table: :owner, foreign_key: :user_id, exact: true
-  searchable :user,     using: :association, association: :users, column: :email, exact: true
-  searchable :product,  using: :association, association: { policy: :product }, table: :products, column: :name,
-                        by_id: -> (id) { joins(:policy).where(policy: { product_id: id }) }
-  searchable :policy,   using: :association, column: :name, foreign_key: :policy_id
+  searchable :owner,    using: :association, column: :email, table: :owner, exact: true
+  searchable :user,     using: :association, column: :email, association: :users, exact: true
+  searchable :product,  using: :association, column: :name
+  searchable :policy,   using: :association, column: :name
 
   scope :active, -> (start_date = 90.days.ago) {
     # exclude licenses owned by banned users (if any)

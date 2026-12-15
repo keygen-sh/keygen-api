@@ -199,7 +199,7 @@ class Release < ApplicationRecord
   searchable :version,  using: :ilike
   searchable :tag,      using: :ilike
   searchable :metadata, using: :metadata
-  searchable :product,  using: :association, column: :name, foreign_key: :product_id
+  searchable :product,  using: :association, column: :name
 
   scope :order_by_version, -> (order = :desc) {
     sql = case order

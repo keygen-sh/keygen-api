@@ -326,7 +326,7 @@ class Policy < ApplicationRecord
   searchable :id,       using: :uuid
   searchable :name,     using: :ilike
   searchable :metadata, using: :metadata
-  searchable :product,  using: :association, column: :name, foreign_key: :product_id
+  searchable :product,  using: :association, column: :name
 
   scope :for_product, -> id { where product_id: id }
   scope :for_license, -> id {
