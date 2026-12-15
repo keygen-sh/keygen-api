@@ -68,14 +68,14 @@ class Entitlement < ApplicationRecord
     return none if
       term.blank?
 
-    where('entitlements.code ILIKE ?', "%#{sanitize_sql_like(term)}%")
+    where('entitlements.code ILIKE ?', "%#{sanitize_sql_like(term.to_s)}%")
   }
 
   scope :search_name, -> (term) {
     return none if
       term.blank?
 
-    where('entitlements.name ILIKE ?', "%#{sanitize_sql_like(term)}%")
+    where('entitlements.name ILIKE ?', "%#{sanitize_sql_like(term.to_s)}%")
   }
 
   ##

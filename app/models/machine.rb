@@ -387,14 +387,14 @@ class Machine < ApplicationRecord
     return none if
       term.blank?
 
-    where('machines.fingerprint ILIKE ?', "%#{sanitize_sql_like(term)}%")
+    where('machines.fingerprint ILIKE ?', "%#{sanitize_sql_like(term.to_s)}%")
   }
 
   scope :search_name, -> (term) {
     return none if
       term.blank?
 
-    where('machines.name ILIKE ?', "%#{sanitize_sql_like(term)}%")
+    where('machines.name ILIKE ?', "%#{sanitize_sql_like(term.to_s)}%")
   }
 
   scope :search_metadata, -> (terms) {

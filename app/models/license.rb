@@ -321,7 +321,7 @@ class License < ApplicationRecord
     return none if
       term.blank?
 
-    where('licenses.name ILIKE ?', "%#{sanitize_sql_like(term)}%")
+    where('licenses.name ILIKE ?', "%#{sanitize_sql_like(term.to_s)}%")
   }
 
   scope :search_metadata, -> (terms) {

@@ -71,6 +71,6 @@ class Group < ApplicationRecord
     return none if
       term.blank?
 
-    where('groups.name ILIKE ?', "%#{sanitize_sql_like(term)}%")
+    where('groups.name ILIKE ?', "%#{sanitize_sql_like(term.to_s)}%")
   }
 end
