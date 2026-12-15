@@ -122,6 +122,38 @@ Feature: Search
     And sidekiq should have 0 "event-log" jobs
     And sidekiq should have 0 "request-log" jobs
 
+  Scenario: Admin performs a search using an unsupported operator
+    Given I am an admin of account "test1"
+    And the current account is "test1"
+    And I use an authentication token
+    When I send a POST request to "/accounts/test1/search" with the following:
+      """
+      {
+        "meta": {
+          "type": "users",
+          "op": "XOR",
+          "query": {
+            "firstName": "john",
+            "lastName": "doe"
+          }
+        }
+      }
+      """
+    Then the response status should be "400"
+    And the first error should have the following properties:
+      """
+      {
+        "title": "Bad request",
+        "detail": "search operation 'XOR' is not supported",
+        "source": {
+          "pointer": "/meta/op"
+        }
+      }
+      """
+    And sidekiq should have 0 "webhook" jobs
+    And sidekiq should have 0 "event-log" jobs
+    And sidekiq should have 0 "request-log" jobs
+
   Scenario: Admin performs a search by user type
     Given I am an admin of account "test1"
     And the current account is "test1"

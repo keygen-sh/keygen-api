@@ -5,6 +5,7 @@ module Api::V1
     use_read_replica
     use_clickhouse if: :clickhouse_query?
 
+    class UnsupportedSearchOperationError < StandardError; end
     class UnsupportedSearchTypeError < StandardError; end
     class EmptyQueryError < StandardError; end
 
@@ -132,6 +133,8 @@ module Api::V1
       Keygen.logger.info { "[searches.search] account_id=#{current_account.id} search_results=#{search_results.count}" }
 
       render jsonapi: search_results
+    rescue UnsupportedSearchOperationError
+      render_bad_request(detail: "search operation '#{op}' is not supported", source: { pointer: "/meta/op" })
     rescue UnsupportedSearchTypeError
       render_bad_request(detail: "search type '#{type.camelize(:lower)}' is not supported", source: { pointer: "/meta/type" })
     rescue EmptyQueryError
