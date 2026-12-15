@@ -61,6 +61,7 @@ PLACEHOLDERS = %w[
   group_owner
   owner
   session
+  meter
 ]
 
 # Matches:

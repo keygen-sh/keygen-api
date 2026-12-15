@@ -2,7 +2,7 @@
 
 module KeygenHelper
   module ScenarioMethods
-    def within_ee(expiry: 1.year.from_now.iso8601, issued: 1.day.ago.iso8601, entitlements: %i[request_logs event_logs permissions environments multiplayer], &block)
+    def within_ee(expiry: 1.year.from_now.iso8601, issued: 1.day.ago.iso8601, entitlements: %i[request_logs event_logs permissions environments multiplayer meters], &block)
       context 'when in the EE edition' do
         with_env KEYGEN_EDITION: 'EE' do
           before do

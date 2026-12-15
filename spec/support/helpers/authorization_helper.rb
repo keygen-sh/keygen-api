@@ -855,6 +855,50 @@ module AuthorizationHelper
       let(:record) { entitlement }
     end
 
+    def accessing_meters(scenarios)
+      case scenarios
+      in [*, :accessing_another_account, *]
+        let(:meters) { create_list(:meter, 3, account: other_account) }
+      else
+        let(:meters) { create_list(:meter, 3, account:) }
+      end
+
+      let(:record) { meters }
+    end
+
+    def accessing_a_meter(scenarios)
+      case scenarios
+      in [*, :accessing_another_account, *]
+        let(:meter) { create(:meter, account: other_account) }
+      else
+        let(:meter) { create(:meter, account:) }
+      end
+
+      let(:record) { meter }
+    end
+
+    def accessing_its_meters(scenarios)
+      case scenarios
+      in [*, :accessing_its_license | :accessing_a_license, *]
+        let(:meters) { license.entitlements.map { create(:meter, account: license.account, entitlement: it) } }
+      in [:as_license | :as_user, *]
+        let(:meters) { bearer.entitlements.map { create(:meter, account: bearer.account, entitlement: it) } }
+      end
+
+      let(:record) { meters }
+    end
+
+    def accessing_its_meter(scenarios)
+      case scenarios
+      in [*, :accessing_its_license | :accessing_a_license, *]
+        let(:meter) { create(:meter, account: license.account, entitlement: license.entitlements.take) }
+      in [:as_license | :as_user, *]
+        let(:meter) { create(:meter, account: bearer.account, entitlement: bearer.entitlements.take) }
+      end
+
+      let(:record) { meter }
+    end
+
     def accessing_machines(scenarios)
       case scenarios
       in [*, :accessing_another_account, *]

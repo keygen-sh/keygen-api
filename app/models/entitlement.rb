@@ -11,6 +11,7 @@ class Entitlement < ApplicationRecord
 
   has_many :license_entitlements, dependent: :delete_all
   has_many :policy_entitlements, dependent: :delete_all
+  has_one :meter, dependent: :delete
   has_many :release_entitlement_constraints,
     inverse_of: :entitlement,
     dependent: :delete_all

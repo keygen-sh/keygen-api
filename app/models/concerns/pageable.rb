@@ -11,6 +11,7 @@ module Pageable
     WebhookEvent
     RequestLog
     EventLog
+    Consumption
   ]
 
   extend ActiveSupport::Concern
