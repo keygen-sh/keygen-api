@@ -187,21 +187,21 @@ class User < ApplicationRecord
     return none if
       term.blank?
 
-    where('users.email ILIKE ?', "%#{sanitize_sql_like(term)}%")
+    where('users.email ILIKE ?', "%#{sanitize_sql_like(term.to_s)}%")
   }
 
   scope :search_first_name, -> (term) {
     return none if
       term.blank?
 
-    where('users.first_name ILIKE ?', "%#{sanitize_sql_like(term)}%")
+    where('users.first_name ILIKE ?', "%#{sanitize_sql_like(term.to_s)}%")
   }
 
   scope :search_last_name, -> (term) {
     return none if
       term.blank?
 
-    where('users.last_name ILIKE ?', "%#{sanitize_sql_like(term)}%")
+    where('users.last_name ILIKE ?', "%#{sanitize_sql_like(term.to_s)}%")
   }
 
   scope :search_full_name, -> (term) {

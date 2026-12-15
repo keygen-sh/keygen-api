@@ -2943,6 +2943,134 @@ Feature: Search
     And sidekiq should have 0 "event-log" jobs
     And sidekiq should have 0 "request-log" jobs
 
+  Scenario: Admin performs a search with a hash value
+    Given I am an admin of account "test1"
+    And the current account is "test1"
+    And the current account has 5 "users"
+    And the first 2 "users" have the following attributes:
+      """
+      { "lastName": "Doe" }
+      """
+    And I use an authentication token
+    When I send a POST request to "/accounts/test1/search" with the following:
+      """
+      {
+        "meta": {
+          "type": "users",
+          "query": {
+            "lastName": { "foo": "bar" }
+          }
+        }
+      }
+      """
+    Then the response status should be "200"
+    And the response body should be an array with 0 "users"
+    And sidekiq should have 0 "webhook" jobs
+    And sidekiq should have 0 "event-log" jobs
+    And sidekiq should have 0 "request-log" jobs
+
+  Scenario: Admin performs a search with an array value
+    Given I am an admin of account "test1"
+    And the current account is "test1"
+    And the current account has 5 "users"
+    And the first 2 "users" have the following attributes:
+      """
+      { "lastName": "Doe" }
+      """
+    And I use an authentication token
+    When I send a POST request to "/accounts/test1/search" with the following:
+      """
+      {
+        "meta": {
+          "type": "users",
+          "query": {
+            "lastName": ["Doe"]
+          }
+        }
+      }
+      """
+    Then the response status should be "200"
+    And the response body should be an array with 0 "users"
+    And sidekiq should have 0 "webhook" jobs
+    And sidekiq should have 0 "event-log" jobs
+    And sidekiq should have 0 "request-log" jobs
+
+  Scenario: Admin performs a search by license type on the key attribute with a hash value
+    Given I am an admin of account "test1"
+    And the current account is "test1"
+    And the current account has 3 "licenses"
+    And I use an authentication token
+    When I send a POST request to "/accounts/test1/search" with the following:
+      """
+      {
+        "meta": {
+          "type": "licenses",
+          "query": {
+            "key": { "foo": "bar" }
+          }
+        }
+      }
+      """
+    Then the response status should be "200"
+    And the response body should be an array with 0 "licenses"
+    And sidekiq should have 0 "webhook" jobs
+    And sidekiq should have 0 "event-log" jobs
+    And sidekiq should have 0 "request-log" jobs
+
+  @clickhouse
+  Scenario: Admin performs a search by request log type on the method attribute with a hash value
+    Given I am an admin of account "test1"
+    And the current account is "test1"
+    And the current account has 1 "user"
+    And the current account has 3 "request-logs" with the following attributes:
+      """
+      { "method": "POST" }
+      """
+    And I use an authentication token
+    When I send a POST request to "/accounts/test1/search" with the following:
+      """
+      {
+        "meta": {
+          "type": "request-logs",
+          "query": {
+            "method": { "foo": "bar" }
+          }
+        }
+      }
+      """
+    Then the response status should be "200"
+    And the response body should be an array with 0 "request-logs"
+    And sidekiq should have 0 "webhook" jobs
+    And sidekiq should have 0 "event-log" jobs
+    And sidekiq should have 0 "request-log" jobs
+
+  @clickhouse
+  Scenario: Admin performs a search by request log type on the url attribute with a hash value
+    Given I am an admin of account "test1"
+    And the current account is "test1"
+    And the current account has 1 "user"
+    And the current account has 3 "request-logs" with the following attributes:
+      """
+      { "url": "/v1/accounts/test1/licenses" }
+      """
+    And I use an authentication token
+    When I send a POST request to "/accounts/test1/search" with the following:
+      """
+      {
+        "meta": {
+          "type": "request-logs",
+          "query": {
+            "url": { "foo": "bar" }
+          }
+        }
+      }
+      """
+    Then the response status should be "200"
+    And the response body should be an array with 0 "request-logs"
+    And sidekiq should have 0 "webhook" jobs
+    And sidekiq should have 0 "event-log" jobs
+    And sidekiq should have 0 "request-log" jobs
+
   @ee
   Scenario: Environment performs a search
     Given the current account is "test1"

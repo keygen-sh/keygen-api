@@ -133,7 +133,7 @@ class RequestLog < ClickhouseRecord
   }
 
   scope :search_method, -> (term) {
-    where(method: term.upcase)
+    where(method: term.to_s.upcase)
   }
 
   scope :search_status, -> (term) {
@@ -144,13 +144,13 @@ class RequestLog < ClickhouseRecord
     return none if
       term.blank?
 
-    where('like(url, ?)', "%#{sanitize_sql_like(term)}%")
+    where('like(url, ?)', "%#{sanitize_sql_like(term.to_s)}%")
   }
 
   scope :search_ip, -> (term) {
     return none if
       term.blank?
 
-    where('ilike(ip, ?)', "#{sanitize_sql_like(term)}%")
+    where('ilike(ip, ?)', "#{sanitize_sql_like(term.to_s)}%")
   }
 end

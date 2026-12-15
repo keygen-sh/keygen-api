@@ -337,7 +337,7 @@ class Policy < ApplicationRecord
     return none if
       term.blank?
 
-    where('policies.name ILIKE ?', "%#{sanitize_sql_like(term)}%")
+    where('policies.name ILIKE ?', "%#{sanitize_sql_like(term.to_s)}%")
   }
 
   scope :search_metadata, -> (terms) {

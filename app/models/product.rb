@@ -76,7 +76,7 @@ class Product < ApplicationRecord
     return none if
       term.blank?
 
-    where('products.name ILIKE ?', "%#{sanitize_sql_like(term)}%")
+    where('products.name ILIKE ?', "%#{sanitize_sql_like(term.to_s)}%")
   }
 
   scope :search_metadata, -> (terms) {

@@ -80,14 +80,14 @@ class ReleasePackage < ApplicationRecord
     return none if
       term.blank?
 
-    where('release_packages.key ILIKE ?', "%#{sanitize_sql_like(term)}%")
+    where('release_packages.key ILIKE ?', "%#{sanitize_sql_like(term.to_s)}%")
   }
 
   scope :search_name, -> (term) {
     return none if
       term.blank?
 
-    where('release_packages.name ILIKE ?', "%#{sanitize_sql_like(term)}%")
+    where('release_packages.name ILIKE ?', "%#{sanitize_sql_like(term.to_s)}%")
   }
 
   scope :for_product, -> id {

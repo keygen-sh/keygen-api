@@ -49,14 +49,14 @@ class ReleasePlatform < ApplicationRecord
     return none if
       term.blank?
 
-    where('release_platforms.key ILIKE ?', "%#{sanitize_sql_like(term)}%")
+    where('release_platforms.key ILIKE ?', "%#{sanitize_sql_like(term.to_s)}%")
   }
 
   scope :search_name, -> (term) {
     return none if
       term.blank?
 
-    where('release_platforms.name ILIKE ?', "%#{sanitize_sql_like(term)}%")
+    where('release_platforms.name ILIKE ?', "%#{sanitize_sql_like(term.to_s)}%")
   }
 
   scope :for_environment, -> environment, strict: environment.nil? {

@@ -142,7 +142,7 @@ class ReleaseArtifact < ApplicationRecord
     return none if
       term.blank?
 
-    where('release_artifacts.filename ILIKE ?', "%#{sanitize_sql_like(term)}%")
+    where('release_artifacts.filename ILIKE ?', "%#{sanitize_sql_like(term.to_s)}%")
   }
 
   scope :order_by_version, -> (order = :desc) {
