@@ -609,7 +609,6 @@ PUBLIC_EMAIL_DOMAINS = %w[
   eastcoast.co.za
   eastmail.com
   easy.to
-  easypost.com
   eatmydirt.com
   ecardmail.com
   ecbsolutions.net
