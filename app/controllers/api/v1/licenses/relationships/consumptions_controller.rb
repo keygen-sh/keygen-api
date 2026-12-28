@@ -2,8 +2,6 @@
 
 module Api::V1::Licenses::Relationships
   class ConsumptionsController < Api::V1::BaseController
-    MAX_AMOUNT = 2_147_483_647
-
     use_clickhouse
 
     has_scope(:date, type: :hash, using: [:start, :end]) { |c, s, v| s.for_date_range(*v) }
@@ -35,7 +33,7 @@ module Api::V1::Licenses::Relationships
         items type: :hash do
           param :type, type: :string, inclusion: { in: %w[consumption consumptions] }
           param :attributes, type: :hash, optional: true do
-            param :amount, type: :integer, inclusion: { in: 1..MAX_AMOUNT }, optional: true
+            param :amount, type: :integer, inclusion: { in: 1..2_147_483_647 }, optional: true
           end
           param :relationships, type: :hash do
             param :meter, type: :hash do

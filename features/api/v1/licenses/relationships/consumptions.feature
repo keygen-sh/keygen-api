@@ -238,6 +238,40 @@ Feature: License consumptions relationship
     Then the response status should be "400"
     And sidekiq should have 0 "consumption" jobs
 
+  Scenario: Admin attempts to consume a meter with an amount that is too large
+    Given I am an admin of account "test1"
+    And the current account is "test1"
+    And the current account has 1 "license"
+    And the current account has 1 "meter"
+    And the current account has 1 "license-entitlement" for the first "license" and the first "entitlement"
+    And I use an authentication token
+    When I send a POST request to "/accounts/test1/licenses/$0/consumptions" with the following:
+      """
+      {
+        "data": [
+          {
+            "type": "consumptions",
+            "attributes": { "amount": 2147483648 },
+            "relationships": {
+              "meter": { "data": { "type": "meters", "id": "$meters[0]" } }
+            }
+          }
+        ]
+      }
+      """
+    Then the response status should be "400"
+    And the first error should have the following properties:
+      """
+      {
+        "title": "Bad request",
+        "detail": "is invalid",
+        "source": {
+          "pointer": "/data/0/attributes/amount"
+        }
+      }
+      """
+    And sidekiq should have 0 "consumption" jobs
+
   Scenario: Admin attempts to consume without any consumptions
     Given I am an admin of account "test1"
     And the current account is "test1"
