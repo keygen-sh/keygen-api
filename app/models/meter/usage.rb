@@ -27,8 +27,8 @@ class Meter
 
     def hash = [meter, consumed].hash
 
-    # attach exact rollup usage to one or more meters for a license, in a single query
-    def self.attach(meters, license:)
+    # preload exact rollup usage for one or more of a license's meters, in a single query
+    def self.preload(meters, license:)
       records   = meters.is_a?(Meter) ? [meters] : meters
       meter_ids = records.map(&:id)
       return meters if

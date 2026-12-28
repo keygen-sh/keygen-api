@@ -67,8 +67,8 @@ describe Meter::Usage, type: :model do
 
     before { Rails.cache.clear }
 
-    describe '.attach' do
-      it 'should attach rollup usage to multiple meters in a single query' do
+    describe '.preload' do
+      it 'should preload rollup usage for multiple meters in a single query' do
         meter_a = create(:meter, :limited, account:, limit: 100)
         meter_b = create(:meter, :decrementing, account:, limit: 50)
         meter_c = create(:meter, account:)
@@ -78,7 +78,7 @@ describe Meter::Usage, type: :model do
 
         expect(ConsumptionRollup).to receive(:totals).once.and_call_original
 
-        result = described_class.attach([meter_a, meter_b, meter_c], license:)
+        result = described_class.preload([meter_a, meter_b, meter_c], license:)
 
         expect(result).to eq [meter_a, meter_b, meter_c]
         expect(meter_a.usage).to eq described_class.new(meter: meter_a, consumed: 12)
@@ -86,12 +86,12 @@ describe Meter::Usage, type: :model do
         expect(meter_c.usage).to eq described_class.new(meter: meter_c, consumed: 0)
       end
 
-      it 'should attach rollup usage to a single meter' do
+      it 'should preload rollup usage for a single meter' do
         meter = create(:meter, :limited, account:, limit: 100)
 
         create(:consumption, account:, license:, meter:, amount: 7)
 
-        result = described_class.attach(meter, license:)
+        result = described_class.preload(meter, license:)
 
         expect(result).to eq meter
         expect(meter.usage).to eq described_class.new(meter:, consumed: 7)
@@ -100,7 +100,7 @@ describe Meter::Usage, type: :model do
       it 'should not query rollups when given no meters' do
         expect(ConsumptionRollup).to_not receive(:totals)
 
-        expect(described_class.attach([], license:)).to eq []
+        expect(described_class.preload([], license:)).to eq []
       end
     end
 
