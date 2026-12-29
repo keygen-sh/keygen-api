@@ -263,14 +263,6 @@ describe MeterCounter, type: :model do
     expect(counter.attributes_for_export).to include(id: counter.id, consumed: 10, seeded: 10, released: 0, day: nil, day_reserved: 0)
   end
 
-  it 'should be imported with a new ID' do
-    exported = create(:meter_counter, account:, license:, consumed: 10).attributes_for_export
-    imported = described_class.attributes_for_import([exported]).sole
-
-    expect(imported.except(:id)).to eq exported.except(:id)
-    expect(imported[:id]).to_not eq exported[:id]
-  end
-
   describe '#reserved' do
     it 'should be what was reserved with the counter' do
       counter = described_class.new(consumed: 10, seeded: 4, released: 1)

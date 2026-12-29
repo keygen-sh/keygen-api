@@ -43,10 +43,8 @@ class MeterCounter < ApplicationRecord
 
   # NB(ezekg) consumptions aren't exported, so an imported counter can't be reconciled
   #           with what was reserved with it, and that usage would be released. we
-  #           export everything as seeded instead, and import it with a new ID, so
-  #           that any consumptions that are still around aren't counted twice.
+  #           export everything as seeded instead.
   exports -> attrs { attrs.merge(seeded: attrs[:consumed], released: 0, day: nil, day_reserved: 0) }
-  imports -> attrs { attrs.merge(id: SecureRandom.uuid) }
 
   ##
   # reserve! atomically adds the given amounts, keyed by meter ID, to a license's
