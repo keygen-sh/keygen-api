@@ -21,18 +21,20 @@ module Api::V1
 
       token = user.generate_password_reset_token
 
+      # NB only end-users can opt out of our email, e.g. to send it from a custom domain.
+      #    we ignore it for other roles, since an error would leak that the user exists.
+      deliver = password_meta[:deliver] != false || # nil or true = send email
+                !user.has_role?(:user)
+
       BroadcastEventService.call(
         event: 'user.password-reset',
         account: current_account,
         resource: user,
-        meta: {
-          password_reset_token: token,
-        },
+        # only include the token when the webhook is responsible for delivering it
+        meta: deliver ? nil : { password_reset_token: token },
       )
 
-      unless password_meta[:deliver] == false # nil or true = send email
-        user.send_password_reset_email(token: token)
-      end
+      user.send_password_reset_email(token:) if deliver
     end
 
     private
