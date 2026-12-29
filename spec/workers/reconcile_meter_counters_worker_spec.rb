@@ -10,8 +10,8 @@ describe ReconcileMeterCountersWorker do
     create(:account) # without counters
     create_list(:meter_counter, 2, account:)
 
-    described_class.new.perform
+    expect { described_class.new.perform }.to change { ReconcileMeterCounterWorker.jobs.size }.by(1)
 
-    expect(ReconcileMeterCounterWorker.jobs.map { it['args'] }).to eq [[account.id]]
+    expect(ReconcileMeterCounterWorker.jobs.last).to include('args' => [account.id])
   end
 end
