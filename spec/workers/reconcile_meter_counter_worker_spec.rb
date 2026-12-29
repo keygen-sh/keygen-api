@@ -13,7 +13,9 @@ describe ReconcileMeterCounterWorker, :only_clickhouse do
 
     create(:consumption, account:, license:, meter:, amount: 5)
 
-    expect(Keygen.logger).to receive(:warn).once
+    expect(Keygen.logger).to receive(:warn).once { |&message|
+      expect(message.call).to include "count=1 amount=2 counter_ids=#{counter.id}"
+    }
     expect { described_class.new.perform(account.id) }.to change { counter.reload.consumed }.from(3).to(5)
   end
 
@@ -32,7 +34,7 @@ describe ReconcileMeterCounterWorker, :only_clickhouse do
     create(:consumption, account:, license:, meter:, amount: 5)
 
     expect(Keygen.logger).to receive(:warn).once { |&message|
-      expect(message.call).to include 'count=1 amount=3'
+      expect(message.call).to include "count=1 amount=3 counter_ids=#{counter.id}"
     }
     expect { described_class.new.perform(account.id) }.to_not change { counter.reload.consumed }
   end
@@ -48,6 +50,36 @@ describe ReconcileMeterCounterWorker, :only_clickhouse do
 
     expect(counter_a.reload.consumed).to eq 1
     expect(counter_b.reload.consumed).to eq 4
+  end
+
+  it 'should only reconcile the given meter' do
+    other     = create(:meter, :limited, account:)
+    counter_a = create(:meter_counter, account:, license:, meter:, consumed: 1)
+    counter_b = create(:meter_counter, account:, license:, meter: other, consumed: 1)
+
+    create(:consumption, account:, license:, meter:, amount: 4)
+    create(:consumption, account:, license:, meter: other, amount: 4)
+
+    described_class.new.perform(account.id, meter.id)
+
+    expect(counter_a.reload.consumed).to eq 4
+    expect(counter_b.reload.consumed).to eq 1
+  end
+
+  it 'should catch up a counter that was seeded while consumptions were queued' do
+    create(:license_entitlement, account:, license:, entitlement: meter.entitlement)
+    meter.update!(overage_strategy: 'ALWAYS_ALLOW_OVERAGE')
+
+    license.consume!({ meter_id: meter.id, amount: 10 }) # queued
+    meter.update!(overage_strategy: 'NO_OVERAGE')
+    license.consume!({ meter_id: meter.id, amount: 5 })
+
+    expect(MeterCounter.sole.consumed).to eq 5
+
+    ConsumptionWorker.drain
+    described_class.drain
+
+    expect(MeterCounter.sole.consumed).to eq 15
   end
 
   it 'should not reconcile other accounts' do

@@ -20,6 +20,9 @@ class Meter < ApplicationRecord
     NO_OVERAGE
   ].freeze
 
+  # time to wait before reconciling counters after a meter becomes enforced
+  RECONCILE_WAIT = 5.minutes
+
   belongs_to :entitlement
   has_many :consumptions
   has_many :counters, class_name: 'MeterCounter', dependent: :delete_all
@@ -38,6 +41,11 @@ class Meter < ApplicationRecord
   # counters are only kept while a meter is enforced, so they're stale after it's
   # toggled. they'll be seeded with the current usage the next time they're used.
   after_update -> { counters.delete_all }, if: :enforcement_changed?
+
+  # consumptions may still be queued when a meter becomes enforced, in which case new
+  # counters will be behind, so catch them up once the queue has had time to drain.
+  after_update_commit -> { ReconcileMeterCounterWorker.perform_in(RECONCILE_WAIT, account_id, id) },
+    if: -> { enforced? && enforcement_changed? && Keygen.database.clickhouse_enabled? }
 
   validates :entitlement,
     uniqueness: { message: 'already exists', scope: :account_id },

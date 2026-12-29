@@ -93,6 +93,28 @@ describe Meter, type: :model do
       expect { meter.update!(limit: 10) }.to change { meter.counters.count }.from(1).to(0)
     end
 
+    it 'should be reconciled after a meter becomes enforced', :only_clickhouse do
+      meter = create(:meter, :limited, :allow_overage, account:)
+
+      freeze_time do
+        expect { meter.update!(overage_strategy: 'NO_OVERAGE') }.to change { ReconcileMeterCounterWorker.jobs.size }.by(1)
+
+        expect(ReconcileMeterCounterWorker.jobs.last).to include(
+          'args' => [account.id, meter.id],
+          'at' => 5.minutes.from_now.to_f,
+        )
+      end
+    end
+
+    it 'should not be reconciled when a meter is no longer enforced or its limit is changed' do
+      meter = create(:meter, :limited, account:)
+
+      expect {
+        meter.update!(limit: 10)
+        meter.update!(limit: nil)
+      }.to_not change { ReconcileMeterCounterWorker.jobs.size }
+    end
+
     it 'should be kept when an enforced limit is changed' do
       meter = create(:meter, :limited, account:)
 
