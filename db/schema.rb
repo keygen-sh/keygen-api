@@ -374,6 +374,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_28_180000) do
     t.uuid "license_id", null: false
     t.uuid "meter_id", null: false
     t.bigint "consumed", default: 0, null: false
+    t.bigint "seeded", default: 0, null: false
+    t.bigint "released", default: 0, null: false
+    t.date "day"
+    t.bigint "day_reserved", default: 0, null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["account_id"], name: "index_meter_counters_on_account_id"

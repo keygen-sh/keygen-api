@@ -4,10 +4,20 @@
 # ReconcileMeterCounterWorker compares an account's meter counters to what has been
 # recorded in clickhouse, optionally for a single meter.
 #
-# a counter that is behind allows overage, so it's caught up. a counter that is
-# ahead is never lowered, because the difference may still be queued. instead,
-# we warn if it's still ahead after it hasn't been used for awhile, since that
-# likely means consumptions were lost.
+# consumptions are tagged with the counter their usage was reserved with, so each
+# part of a counter is reconciled on its own:
+#
+# - seeded: usage that wasn't reserved with the counter. it's raised when more was
+#   recorded than the counter was seeded with, e.g. because consumptions were still
+#   queued at the time, since a counter that is behind allows overage.
+#
+# - reserved: usage that was. what's recorded can lag behind, so only usage from
+#   before today is compared, after giving it time to settle. reserved usage that
+#   was never recorded, e.g. because we failed to queue it, is released, and it's
+#   restored if it's recorded after all.
+#
+# a counter is never raised because more was recorded than was reserved with it,
+# since that can only mean it was recorded more than once. we warn instead.
 class ReconcileMeterCounterWorker < BaseWorker
   BATCH_SIZE     = 1_000
   SETTLE_AFTER   = 1.hour
@@ -17,36 +27,68 @@ class ReconcileMeterCounterWorker < BaseWorker
 
   def perform(account_id, meter_id = nil)
     counters = MeterCounter.where(account_id:, **{ meter_id: }.compact)
+    now      = Time.current
+    today    = now.to_date
+    settled  = now >= now.beginning_of_day + SETTLE_AFTER
+
     raised   = {}
-    ahead    = {}
+    released = {}
+    restored = {}
+    surplus  = {}
 
     counters.unordered.in_batches(of: BATCH_SIZE) do |batch|
-      # NB(ezekg) order matters here: counters must be read before totals, otherwise
-      #           a counter could look like it's ahead when it's not.
       records = batch.to_a
-      totals  = ConsumptionRollup.totals_by_license(
+      totals  = ConsumptionRollup.totals_by_counter(
         account_id:,
         license_ids: records.map(&:license_id).uniq,
         meter_ids: records.map(&:meter_id).uniq,
+        since: today,
       )
 
+      # everything recorded per license and meter, regardless of counter
+      sums = Hash.new(0)
+
+      totals.each do |(license_id, meter_id, _), (total, _)|
+        sums[[license_id, meter_id]] += total
+      end
+
       records.each do |counter|
-        total = totals.fetch([counter.license_id, counter.meter_id], 0)
+        total, recent = totals.fetch([counter.license_id, counter.meter_id, counter.id], [0, 0])
 
-        case
-        when total > counter.consumed
-          # the counter may have moved since we read it, so only ever raise it
-          count = MeterCounter.where(id: counter.id, consumed: ...total).update_all(consumed: total)
+        seed     = [sums[[counter.license_id, counter.meter_id]] - total - counter.seeded, 0].max
+        release  = 0
+        reserved = (counter.reserved_before(today) if settled)
 
-          raised[counter.id] = total - counter.consumed if count.positive?
-        when total < counter.consumed && counter.updated_at < SETTLE_AFTER.ago
-          ahead[counter.id] = counter.consumed - total
+        unless reserved.nil?
+          missing = reserved - (total - recent)
+          release = [missing, 0].max - counter.released
+
+          surplus[counter.id] = -missing if missing.negative?
         end
+
+        next if
+          seed.zero? && release.zero?
+
+        # NB(ezekg) the update is relative, so that usage reserved since we read the
+        #           counter isn't lost, and it's conditional, so that it isn't
+        #           applied twice if the counter is reconciled concurrently.
+        count = MeterCounter.where(id: counter.id, seeded: counter.seeded, released: counter.released).update_all([
+          'seeded = seeded + :seed, released = released + :release, consumed = consumed + :change',
+          { seed:, release:, change: seed - release },
+        ])
+        next if
+          count.zero?
+
+        raised[counter.id]   = seed if seed.positive?
+        released[counter.id] = release if release.positive?
+        restored[counter.id] = -release if release.negative?
       end
     end
 
     warn_about('Raised counters', raised, account_id:)
-    warn_about('Counters are ahead', ahead, account_id:)
+    warn_about('Released usage that was never recorded', released, account_id:)
+    warn_about('Restored usage that was recorded late', restored, account_id:)
+    warn_about('Recorded more than was reserved', surplus, account_id:)
   end
 
   private

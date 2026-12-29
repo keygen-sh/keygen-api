@@ -24,18 +24,19 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_200200) do
   end
 
   # TABLE: consumption_rollups
-  # SQL: CREATE TABLE consumption_rollups ( `account_id` UUID, `license_id` UUID, `meter_id` UUID, `created_date` Date, `amount` Int64 DEFAULT 0, `count` UInt64 DEFAULT 0 ) ENGINE = SummingMergeTree((amount, count)) ORDER BY (account_id, license_id, meter_id, created_date) SETTINGS non_replicated_deduplication_window = 10000, index_granularity = 8192
-  create_table "consumption_rollups", id: false, options: "SummingMergeTree((amount, count)) ORDER BY (account_id, license_id, meter_id, created_date) SETTINGS non_replicated_deduplication_window = 10000, index_granularity = 8192", force: :cascade do |t|
+  # SQL: CREATE TABLE consumption_rollups ( `account_id` UUID, `license_id` UUID, `meter_id` UUID, `counter_id` Nullable(UUID), `created_date` Date, `amount` Int64 DEFAULT 0, `count` UInt64 DEFAULT 0 ) ENGINE = SummingMergeTree((amount, count)) ORDER BY (account_id, license_id, meter_id, created_date, counter_id) SETTINGS allow_nullable_key = 1, non_replicated_deduplication_window = 10000, index_granularity = 8192
+  create_table "consumption_rollups", id: false, options: "SummingMergeTree((amount, count)) ORDER BY (account_id, license_id, meter_id, created_date, counter_id) SETTINGS allow_nullable_key = 1, non_replicated_deduplication_window = 10000, index_granularity = 8192", force: :cascade do |t|
     t.uuid "account_id", null: false
     t.uuid "license_id", null: false
     t.uuid "meter_id", null: false
+    t.uuid "counter_id"
     t.date "created_date", null: false
     t.integer "amount", unsigned: false, limit: 8, default: 0, null: false
     t.integer "count", limit: 8, default: 0, null: false
   end
 
   # TABLE: consumptions
-  # SQL: CREATE TABLE consumptions ( `id` UUID, `account_id` UUID, `environment_id` Nullable(UUID), `license_id` UUID, `entitlement_id` UUID, `meter_id` UUID, `amount` Int64 DEFAULT 1, `created_date` Date, `created_at` DateTime64(3), `ttl` UInt32 DEFAULT 7776000, INDEX idx_environment environment_id TYPE bloom_filter GRANULARITY 4, INDEX idx_entitlement entitlement_id TYPE bloom_filter GRANULARITY 4, INDEX idx_meter meter_id TYPE bloom_filter GRANULARITY 4, INDEX idx_id id TYPE bloom_filter GRANULARITY 4 ) ENGINE = MergeTree PARTITION BY toYYYYMM(created_date) ORDER BY (account_id, license_id, created_date, UUIDToNum(id)) TTL created_at + toIntervalSecond(ttl) SETTINGS non_replicated_deduplication_window = 10000, index_granularity = 8192
+  # SQL: CREATE TABLE consumptions ( `id` UUID, `account_id` UUID, `environment_id` Nullable(UUID), `license_id` UUID, `entitlement_id` UUID, `meter_id` UUID, `counter_id` Nullable(UUID), `amount` Int64 DEFAULT 1, `created_date` Date, `created_at` DateTime64(3), `ttl` UInt32 DEFAULT 7776000, INDEX idx_environment environment_id TYPE bloom_filter GRANULARITY 4, INDEX idx_entitlement entitlement_id TYPE bloom_filter GRANULARITY 4, INDEX idx_meter meter_id TYPE bloom_filter GRANULARITY 4, INDEX idx_id id TYPE bloom_filter GRANULARITY 4 ) ENGINE = MergeTree PARTITION BY toYYYYMM(created_date) ORDER BY (account_id, license_id, created_date, UUIDToNum(id)) TTL created_at + toIntervalSecond(ttl) SETTINGS non_replicated_deduplication_window = 10000, index_granularity = 8192
   create_table "consumptions", id: :uuid, options: "MergeTree PARTITION BY toYYYYMM(created_date) ORDER BY (account_id, license_id, created_date, UUIDToNum(id)) TTL created_at + toIntervalSecond(ttl) SETTINGS non_replicated_deduplication_window = 10000, index_granularity = 8192", force: :cascade do |t|
     t.uuid "id", null: false
     t.uuid "account_id", null: false
@@ -43,6 +44,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_200200) do
     t.uuid "license_id", null: false
     t.uuid "entitlement_id", null: false
     t.uuid "meter_id", null: false
+    t.uuid "counter_id"
     t.integer "amount", unsigned: false, limit: 8, default: 1, null: false
     t.date "created_date", null: false
     t.datetime "created_at", precision: 3, null: false
@@ -202,8 +204,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_200200) do
   end
 
   # TABLE: consumption_rollups_mv
-  # SQL: CREATE MATERIALIZED VIEW consumption_rollups_mv TO consumption_rollups ( `account_id` UUID, `license_id` UUID, `meter_id` UUID, `created_date` Date, `amount` Int64, `count` UInt64 ) AS SELECT account_id, license_id, meter_id, created_date, sum(amount) AS amount, count() AS count FROM consumptions GROUP BY account_id, license_id, meter_id, created_date
-  create_table "consumption_rollups_mv", view: true, materialized: true, to: "consumption_rollups", id: false, as: "SELECT account_id, license_id, meter_id, created_date, sum(amount) AS amount, count() AS count FROM consumptions GROUP BY account_id, license_id, meter_id, created_date", force: :cascade do |t|
+  # SQL: CREATE MATERIALIZED VIEW consumption_rollups_mv TO consumption_rollups ( `account_id` UUID, `license_id` UUID, `meter_id` UUID, `counter_id` Nullable(UUID), `created_date` Date, `amount` Int64, `count` UInt64 ) AS SELECT account_id, license_id, meter_id, counter_id, created_date, sum(amount) AS amount, count() AS count FROM consumptions GROUP BY account_id, license_id, meter_id, counter_id, created_date
+  create_table "consumption_rollups_mv", view: true, materialized: true, to: "consumption_rollups", id: false, as: "SELECT account_id, license_id, meter_id, counter_id, created_date, sum(amount) AS amount, count() AS count FROM consumptions GROUP BY account_id, license_id, meter_id, counter_id, created_date", force: :cascade do |t|
   end
 
 end

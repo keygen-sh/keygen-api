@@ -65,6 +65,57 @@ describe MeterCounter, type: :model do
       expect { described_class.reserve!([], amounts: {}, license:) }.to match_queries(count: 0)
     end
 
+    it 'should not return any counters without any meters' do
+      expect(described_class.reserve!([], amounts: {}, license:)).to eq({})
+    end
+
+    it 'should return the counters usage was reserved with' do
+      meter_a = create(:meter, :limited, account:, limit: 10)
+      meter_b = create(:meter, :limited, account:, limit: 10)
+
+      counter_a = create(:meter_counter, account:, license:, meter: meter_a)
+      counter_b = create(:meter_counter, account:, license:, meter: meter_b)
+
+      counters = described_class.reserve!([meter_b, meter_a], amounts: { meter_a.id => 1, meter_b.id => 1 }, license:)
+
+      expect(counters).to eq meter_a.id => counter_a.id, meter_b.id => counter_b.id
+    end
+
+    context 'when tracking what was reserved' do
+      let(:meter)    { create(:meter, :limited, account:, limit: 100) }
+      let!(:counter) { create(:meter_counter, account:, license:, meter:, consumed: 3, seeded: 3) }
+      let(:now)      { Time.current }
+
+      def reserve(amount, at:) = described_class.reserve!([meter], amounts: { meter.id => amount }, license:, at:)
+
+      it 'should track usage reserved on the same day' do
+        reserve(2, at: now.beginning_of_day)
+        reserve(3, at: now.end_of_day)
+
+        expect(counter.reload).to have_attributes(consumed: 8, seeded: 3, reserved: 5, day: now.to_date, day_reserved: 5)
+      end
+
+      it 'should start over on a later day' do
+        reserve(2, at: now)
+        reserve(3, at: now + 1.day)
+
+        expect(counter.reload).to have_attributes(consumed: 8, seeded: 3, reserved: 5, day: now.to_date + 1, day_reserved: 3)
+      end
+
+      it 'should not track usage reserved for an earlier day' do
+        reserve(2, at: now)
+        reserve(3, at: now - 1.day)
+
+        expect(counter.reload).to have_attributes(consumed: 8, seeded: 3, reserved: 5, day: now.to_date, day_reserved: 2)
+      end
+
+      it 'should not track usage that was not reserved' do
+        expect { reserve(98, at: now) }.to raise_error described_class::LimitExceededError
+
+        expect(counter.reload).to have_attributes(consumed: 3, day: nil, day_reserved: 0)
+      end
+    end
+
     context 'with clickhouse', :only_clickhouse do
       it 'should seed a missing counter' do
         meter = create(:meter, :limited, account:, limit: 10)
@@ -75,6 +126,7 @@ describe MeterCounter, type: :model do
         expect { described_class.reserve!([meter], amounts: { meter.id => 4 }, license:) }.to_not raise_error
 
         expect(consumed(meter)).to eq 10
+        expect(described_class.sole).to have_attributes(seeded: 6, reserved: 4)
       end
 
       it 'should not overwrite an existing counter when seeding' do
@@ -203,5 +255,49 @@ describe MeterCounter, type: :model do
     counter = create(:meter_counter, account:, license:)
 
     expect { counter.meter.entitlement.destroy }.to change { described_class.exists?(counter.id) }.from(true).to(false)
+  end
+
+  it 'should be exported as seeded' do
+    counter = create(:meter_counter, account:, license:, consumed: 10, seeded: 4, released: 1, day: Date.current, day_reserved: 3)
+
+    expect(counter.attributes_for_export).to include(id: counter.id, consumed: 10, seeded: 10, released: 0, day: nil, day_reserved: 0)
+  end
+
+  it 'should be imported with a new ID' do
+    exported = create(:meter_counter, account:, license:, consumed: 10).attributes_for_export
+    imported = described_class.attributes_for_import([exported]).sole
+
+    expect(imported.except(:id)).to eq exported.except(:id)
+    expect(imported[:id]).to_not eq exported[:id]
+  end
+
+  describe '#reserved' do
+    it 'should be what was reserved with the counter' do
+      counter = described_class.new(consumed: 10, seeded: 4, released: 1)
+
+      expect(counter.reserved).to eq 7
+    end
+  end
+
+  describe '#reserved_before' do
+    let(:counter) { described_class.new(consumed: 10, seeded: 4, released: 1, day: Date.new(2026, 1, 2), day_reserved: 3) }
+
+    it 'should be everything reserved after the last day' do
+      expect(counter.reserved_before(Date.new(2026, 1, 3))).to eq 7
+    end
+
+    it 'should not include usage reserved on the last day' do
+      expect(counter.reserved_before(Date.new(2026, 1, 2))).to eq 4
+    end
+
+    it 'should not be known before the last day' do
+      expect(counter.reserved_before(Date.new(2026, 1, 1))).to be_nil
+    end
+
+    it 'should be everything reserved when there is no last day' do
+      counter = described_class.new(consumed: 10, seeded: 4)
+
+      expect(counter.reserved_before(Date.new(2026, 1, 1))).to eq 6
+    end
   end
 end

@@ -20,11 +20,12 @@ class Consumption
     end
 
     def record!
-      meters = resolve_meters!
+      # NB(ezekg) usage is reserved and recorded at the same time, since counters
+      #           are reconciled by the date their usage was reserved on
+      now      = Time.current
+      meters   = resolve_meters!
+      counters = reserve_usage!(meters, at: now)
 
-      reserve_usage!(meters)
-
-      now        = Time.current
       attributes = consumptions.map do |consumption|
         meter = meters[consumption[:meter_id]]
 
@@ -35,6 +36,7 @@ class Consumption
           'license_id' => license.id,
           'entitlement_id' => meter.entitlement_id,
           'meter_id' => meter.id,
+          'counter_id' => counters[meter.id],
           'amount' => consumption[:amount],
           'created_date' => now.to_date.iso8601,
           'created_at' => now.iso8601(3),
@@ -45,7 +47,8 @@ class Consumption
       # NB(ezekg) we intentionally queue after usage has been reserved, and we don't
       #           release the reservation on failure, since we can't know if these
       #           were queued or not, e.g. on timeout. counters may be ahead of
-      #           clickhouse, but should never be behind.
+      #           clickhouse, but should never be behind. usage that is never
+      #           recorded is released when its counter is reconciled.
       ConsumptionWorker.perform_bulk(attributes.zip)
 
       attributes.map { Consumption.new(it) }
@@ -67,11 +70,12 @@ class Consumption
       meters
     end
 
-    def reserve_usage!(meters)
+    # returns the IDs of the counters usage was reserved with, keyed by meter ID
+    def reserve_usage!(meters, at:)
       amounts  = consumptions.group_by { it[:meter_id] }.transform_values { it.sum { it[:amount] } }
       enforced = meters.values_at(*amounts.keys).select(&:enforced?)
 
-      MeterCounter.reserve!(enforced, amounts:, license:)
+      MeterCounter.reserve!(enforced, amounts:, license:, at:)
     rescue MeterCounter::LimitExceededError => e
       index = consumptions.index { it[:meter_id] == e.meter.id }
 

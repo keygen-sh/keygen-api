@@ -70,4 +70,19 @@ describe ConsumptionWorker, :only_clickhouse do
     expect(Consumption.where(account_id: account.id).count).to eq 3
     expect(total).to eq 15
   end
+
+  it 'should roll up usage per counter' do
+    counter_id = SecureRandom.uuid
+
+    described_class.new.perform(
+      attributes_for_consumption(amount: 2, 'counter_id' => counter_id),
+      attributes_for_consumption(amount: 3, 'counter_id' => counter_id),
+      attributes_for_consumption(amount: 4, 'counter_id' => nil),
+    )
+
+    totals = ConsumptionRollup.totals_by_counter(account_id: account.id, license_ids: [license.id], meter_ids: [meter.id], since: Date.current)
+
+    expect(totals).to eq [license.id, meter.id, counter_id] => [5, 5], [license.id, meter.id, nil] => [4, 4]
+    expect(total).to eq 9
+  end
 end

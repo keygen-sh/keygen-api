@@ -52,6 +52,30 @@ describe Consumption::Batch, :only_clickhouse, type: :model do
     expect(ConsumptionWorker.jobs.last['args'].sole['amount']).to eq 4
   end
 
+  it 'should tag consumptions with the counter their usage was reserved with' do
+    limited   = create_meter(:limited, limit: 10)
+    unlimited = create_meter
+
+    consume([limited, 1], [unlimited, 1])
+
+    counter_ids = ConsumptionWorker.jobs.last(2).map { it['args'].sole['counter_id'] }
+
+    expect(counter_ids).to eq [MeterCounter.sole.id, nil]
+  end
+
+  it 'should record usage for the day it was reserved on' do
+    meter = create_meter(:limited, limit: 10)
+
+    travel_to Time.current.end_of_day do
+      consume([meter, 2])
+    end
+
+    expect(MeterCounter.sole).to have_attributes(
+      day: Date.parse(ConsumptionWorker.jobs.last['args'].sole['created_date']),
+      day_reserved: 2,
+    )
+  end
+
   it 'should queue consumptions without a ttl' do
     meter = create_meter
 
@@ -121,6 +145,18 @@ describe Consumption::Batch, :only_clickhouse, type: :model do
 
       expect { consume([meter, 4], [meter, 6]) }.to_not raise_error
       expect(total(meter)).to eq 10
+    end
+
+    it 'should record the counter usage was reserved with' do
+      limited   = create_meter(:limited, limit: 10)
+      unlimited = create_meter
+
+      consume([limited, 4], [unlimited, 4])
+
+      consumptions = Consumption.where(account_id: account.id)
+
+      expect(consumptions.where(meter_id: limited.id).sole.counter_id).to eq MeterCounter.sole.id
+      expect(consumptions.where(meter_id: unlimited.id).sole.counter_id).to be_nil
     end
 
     it 'should not allow consumption over the limit' do

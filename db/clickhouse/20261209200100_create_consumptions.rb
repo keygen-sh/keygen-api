@@ -15,6 +15,9 @@ class CreateConsumptions < ActiveRecord::Migration[8.1]
       t.uuid :license_id, null: false
       t.uuid :entitlement_id, null: false
       t.uuid :meter_id, null: false
+
+      # the meter counter usage was reserved with, if the meter was enforced
+      t.uuid :counter_id, null: true
       t.column :amount, 'Int64', null: false, default: 1
       t.date :created_date, null: false
       t.datetime :created_at, precision: 3, null: false
