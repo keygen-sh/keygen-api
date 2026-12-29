@@ -76,6 +76,32 @@ describe Meter, type: :model do
     expect { meter.entitlement.destroy }.to change { Meter.exists?(meter.id) }.from(true).to(false)
   end
 
+  describe 'counters' do
+    it 'should be reset when a meter is no longer enforced' do
+      meter = create(:meter, :limited, account:)
+
+      create(:meter_counter, account:, meter:)
+
+      expect { meter.update!(overage_strategy: 'ALWAYS_ALLOW_OVERAGE') }.to change { meter.counters.count }.from(1).to(0)
+    end
+
+    it 'should be reset when a meter becomes enforced' do
+      meter = create(:meter, account:)
+
+      create(:meter_counter, account:, meter:)
+
+      expect { meter.update!(limit: 10) }.to change { meter.counters.count }.from(1).to(0)
+    end
+
+    it 'should be kept when an enforced limit is changed' do
+      meter = create(:meter, :limited, account:)
+
+      create(:meter_counter, account:, meter:)
+
+      expect { meter.update!(limit: 10) }.to_not change { meter.counters.count }
+    end
+  end
+
   describe '#enforced?' do
     it 'should not enforce a meter without a limit' do
       expect(build(:meter, account:).enforced?).to be false

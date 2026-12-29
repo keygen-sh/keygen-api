@@ -77,3 +77,8 @@ record_event_sparks:
   cron: "0 0 * * *" # Every day at midnight (6pm CST)
   class: "RecordEventSparksWorker"
   status: <%= ENV.true?('CLICKHOUSE_DATABASE_ENABLED') ? 'enabled' : 'disabled' %>
+
+reconcile_meter_counters:
+  cron: "0 * * * *" # Every hour
+  class: "ReconcileMeterCountersWorker"
+  status: <%= ENV.true?('CLICKHOUSE_DATABASE_ENABLED') ? 'enabled' : 'disabled' %>

@@ -4,10 +4,10 @@ class Consumption
   ##
   # Batch records a batch of meter consumptions for a license.
   #
-  # consumptions are written asynchronously, in bulk, so a meter's limit is checked
-  # against an estimate of its usage rather than an exact total. the estimate is
-  # the last total read from the rollups, plus everything accepted since, which
-  # means a small overage is possible under concurrency.
+  # consumptions are written to clickhouse asynchronously, in bulk, so for meters
+  # with an enforced limit, usage is first reserved on a counter in our primary
+  # database. this serializes consumption per-license, per-meter, so that a limit
+  # can't be exceeded, even under concurrency.
   class Batch
     attr_reader :account,
                 :license,
@@ -20,8 +20,9 @@ class Consumption
     end
 
     def record!
-      meters                    = resolve_meters!
-      enforced, amounts, usages = check_limits!(meters)
+      meters = resolve_meters!
+
+      reserve_usage!(meters)
 
       now        = Time.current
       attributes = consumptions.map do |consumption|
@@ -41,16 +42,11 @@ class Consumption
         }
       end
 
+      # NB(ezekg) we intentionally queue after usage has been reserved, and we don't
+      #           release the reservation on failure, since we can't know if these
+      #           were queued or not, e.g. on timeout. counters may be ahead of
+      #           clickhouse, but should never be behind.
       ConsumptionWorker.perform_bulk(attributes.zip)
-
-      enforced.each do |meter|
-        Meter::Usage.increment(
-          meter,
-          license:,
-          by: amounts[meter.id],
-          expected: usages[meter.id].consumed + amounts[meter.id],
-        )
-      end
 
       attributes.map { Consumption.new(it) }
     end
@@ -71,21 +67,17 @@ class Consumption
       meters
     end
 
-    def check_limits!(meters)
+    def reserve_usage!(meters)
       amounts  = consumptions.group_by { it[:meter_id] }.transform_values { it.sum { it[:amount] } }
-      enforced = meters.values.select(&:enforced?)
-      usages   = Meter::Usage.estimate(enforced, license:)
+      enforced = meters.values_at(*amounts.keys).select(&:enforced?)
 
-      enforced.each do |meter|
-        next unless
-          usages[meter.id].exceeds?(amounts[meter.id])
+      MeterCounter.reserve!(enforced, amounts:, license:)
+    rescue MeterCounter::LimitExceededError => e
+      index = consumptions.index { it[:meter_id] == e.meter.id }
 
-        index = consumptions.index { it[:meter_id] == meter.id }
-
-        raise LimitExceededError.new("meter '#{meter.id}' limit has been exceeded", index:)
-      end
-
-      [enforced, amounts, usages]
+      raise LimitExceededError.new(e.message, index:)
+    rescue ActiveRecord::LockWaitTimeout
+      raise ContentionError, 'meter is being consumed by too many concurrent requests (retry, or consume in bulk)'
     end
   end
 end

@@ -29,6 +29,7 @@ class License < ApplicationRecord
   has_many :licensees, through: :license_users, source: :user
   has_many :users, union_of: %i[licensees owner], inverse_of: :licenses
   has_many :license_entitlements, dependent: :delete_all
+  has_many :meter_counters, dependent: :delete_all
   has_many :policy_entitlements, through: :policy
   has_many :tokens, as: :bearer, dependent: :destroy_async
   has_many :sessions, as: :bearer, dependent: :destroy_async

@@ -25,8 +25,6 @@ describe Consumption::Batch, :only_clickhouse, type: :model do
 
   def total(meter) = ConsumptionRollup.totals(account_id: account.id, license_id: license.id, meter_ids: [meter.id]).fetch(meter.id, 0)
 
-  before { Rails.cache.clear }
-
   it 'should queue a consumption per job' do
     meter = create_meter
 
@@ -161,12 +159,12 @@ describe Consumption::Batch, :only_clickhouse, type: :model do
       expect { consume([meter, 1]) }.to raise_error Consumption::LimitExceededError
     end
 
-    it 'should enforce limits against prior usage after the estimate expires' do
-      meter = create_meter(:limited, limit: 10)
+    it 'should enforce limits against usage from before the meter was enforced' do
+      meter = create_meter(:limited, :allow_overage, limit: 10)
 
       consume([meter, 9])
 
-      Rails.cache.clear
+      meter.update!(overage_strategy: 'NO_OVERAGE')
 
       expect { consume([meter, 2]) }.to raise_error Consumption::LimitExceededError
       expect { consume([meter, 1]) }.to_not raise_error
@@ -202,32 +200,36 @@ describe Consumption::Batch, :only_clickhouse, type: :model do
 
       expect(ConsumptionRollup).to_not receive(:totals)
 
-      consume([meter, 1])
+      expect { consume([meter, 1]) }.to_not change { MeterCounter.count }
     end
 
-    it 'should read usage once while the estimate is cached' do
+    it 'should not reserve usage when a limit is exceeded' do
       meter = create_meter(:limited, limit: 10)
 
-      expect(ConsumptionRollup).to receive(:totals).once.and_call_original
+      consume([meter, 8])
 
-      3.times { consume([meter, 1]) }
+      expect {
+        expect { consume([meter, 3]) }.to raise_error Consumption::LimitExceededError
+      }.to_not change { MeterCounter.sole.consumed }.from(8)
     end
 
-    it 'should reload an estimate that expired mid-request' do
-      meter = create_meter(:limited, limit: 100)
+    it 'should not queue consumptions on contention' do
+      meter = create_meter(:limited, limit: 10)
 
-      consume([meter, 50])
+      allow(MeterCounter).to receive(:reserve!).and_raise(ActiveRecord::LockWaitTimeout)
 
-      # simulate the estimate expiring between the read and the increment
-      allow(Rails.cache).to receive(:increment).and_wrap_original do |increment, key, *args, **kwargs|
-        Rails.cache.delete(key)
+      expect {
+        expect { consume([meter, 1]) }.to raise_error Consumption::ContentionError
+      }.to_not change { ConsumptionWorker.jobs.size }
+    end
 
-        increment.call(key, *args, **kwargs)
-      end
+    it 'should keep the reservation when consumptions fail to queue' do
+      meter = create_meter(:limited, limit: 10)
 
-      consume([meter, 1])
+      allow(ConsumptionWorker).to receive(:perform_bulk).and_raise(RedisClient::ReadTimeoutError)
 
-      expect(Rails.cache.read(Meter::Usage.cache_key(license, meter), raw: true)).to be_nil
+      expect { consume([meter, 4]) }.to raise_error RedisClient::ReadTimeoutError
+      expect(MeterCounter.sole.consumed).to eq 4
     end
   end
 end

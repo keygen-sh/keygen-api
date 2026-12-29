@@ -70,6 +70,13 @@ module Api::V1::Licenses::Relationships
           pointer: "/data/#{e.index}/attributes/amount",
         },
       )
+    rescue Consumption::ContentionError => e
+      response.headers['Retry-After'] = '1'
+
+      render_too_many_requests(
+        detail: e.message,
+        code: 'METER_CONTENTION',
+      )
     end
 
     private

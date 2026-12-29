@@ -60,6 +60,7 @@ class Account < ApplicationRecord
   has_many :policy_entitlements, dependent: :destroy_async
   has_many :license_entitlements, dependent: :destroy_async
   has_many :meters, dependent: :destroy_async
+  has_many :meter_counters, dependent: :destroy_async
   has_many :consumptions
   has_many :releases, dependent: :destroy_async
   has_many :release_engines, dependent: :destroy_async

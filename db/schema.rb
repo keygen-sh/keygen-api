@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_09_210000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_28_180000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "btree_gin"
   enable_extension "pg_catalog.plpgsql"
@@ -367,6 +367,18 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_210000) do
     t.index ["license_id", "created_at"], name: "index_machines_on_license_id_and_created_at"
     t.index ["owner_id"], name: "index_machines_on_owner_id"
     t.index ["policy_id"], name: "index_machines_on_policy_id"
+  end
+
+  create_table "meter_counters", id: :uuid, default: -> { "uuid_generate_v4()" }, force: :cascade do |t|
+    t.uuid "account_id", null: false
+    t.uuid "license_id", null: false
+    t.uuid "meter_id", null: false
+    t.bigint "consumed", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id"], name: "index_meter_counters_on_account_id"
+    t.index ["license_id", "meter_id"], name: "index_meter_counters_on_license_id_and_meter_id", unique: true
+    t.index ["meter_id"], name: "index_meter_counters_on_meter_id"
   end
 
   create_table "meters", id: :uuid, default: -> { "uuid_generate_v4()" }, force: :cascade do |t|

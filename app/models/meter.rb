@@ -22,6 +22,7 @@ class Meter < ApplicationRecord
 
   belongs_to :entitlement
   has_many :consumptions
+  has_many :counters, class_name: 'MeterCounter', dependent: :delete_all
   has_many :event_logs,
     as: :resource
 
@@ -33,6 +34,10 @@ class Meter < ApplicationRecord
 
   before_validation -> { self.consumption_strategy ||= 'INCREMENT' }
   before_validation -> { self.overage_strategy ||= 'NO_OVERAGE' }
+
+  # counters are only kept while a meter is enforced, so they're stale after it's
+  # toggled. they'll be seeded with the current usage the next time they're used.
+  after_update -> { counters.delete_all }, if: :enforcement_changed?
 
   validates :entitlement,
     uniqueness: { message: 'already exists', scope: :account_id },
@@ -86,4 +91,12 @@ class Meter < ApplicationRecord
 
   def allow_overage? = overage_strategy == 'ALWAYS_ALLOW_OVERAGE'
   def enforced?      = limited? && !allow_overage?
+
+  private
+
+  def enforcement_changed?
+    enforced_was = limit_before_last_save.present? && overage_strategy_before_last_save != 'ALWAYS_ALLOW_OVERAGE'
+
+    enforced_was != enforced?
+  end
 end

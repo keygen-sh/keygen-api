@@ -15,6 +15,7 @@ class Consumption < ClickhouseRecord
 
   class MeterNotFoundError < Error; end
   class LimitExceededError < Error; end
+  class ContentionError < StandardError; end
 
   include Keygen::EE::ProtectedClass[entitlements: %i[meters]]
   include Environmental

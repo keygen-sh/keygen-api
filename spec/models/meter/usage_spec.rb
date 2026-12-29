@@ -53,19 +53,8 @@ describe Meter::Usage, type: :model do
     end
   end
 
-  describe '.cache_key' do
-    it 'should include the account ID, license ID, and meter ID' do
-      license = create(:license, account:)
-      meter   = create(:meter, account:)
-
-      expect(described_class.cache_key(license, meter)).to eq "meters:usage:#{account.id}:#{license.id}:#{meter.id}"
-    end
-  end
-
   context 'with clickhouse', :only_clickhouse do
     let(:license) { create(:license, account:) }
-
-    before { Rails.cache.clear }
 
     describe '.preload' do
       it 'should preload rollup usage for multiple meters in a single query' do
@@ -97,53 +86,36 @@ describe Meter::Usage, type: :model do
         expect(meter.usage).to eq described_class.new(meter:, consumed: 7)
       end
 
+      it 'should prefer the counter for an enforced meter' do
+        meter = create(:meter, :limited, account:, limit: 100)
+
+        create(:meter_counter, account:, license:, meter:, consumed: 9)
+        create(:consumption, account:, license:, meter:, amount: 7)
+
+        expect(described_class.preload(meter, license:).usage.consumed).to eq 9
+      end
+
+      it 'should not use the counter of another license' do
+        meter = create(:meter, :limited, account:, limit: 100)
+
+        create(:meter_counter, account:, meter:, consumed: 9)
+
+        expect(described_class.preload(meter, license:).usage.consumed).to eq 0
+      end
+
+      it 'should not use the counter for an unenforced meter' do
+        meter = create(:meter, :limited, :allow_overage, account:, limit: 100)
+
+        create(:meter_counter, account:, license:, meter:, consumed: 9)
+        create(:consumption, account:, license:, meter:, amount: 12)
+
+        expect(described_class.preload(meter, license:).usage.consumed).to eq 12
+      end
+
       it 'should not query rollups when given no meters' do
         expect(ConsumptionRollup).to_not receive(:totals)
 
         expect(described_class.preload([], license:)).to eq []
-      end
-    end
-
-    describe '.estimate' do
-      it 'should cache rollup totals across calls' do
-        meter = create(:meter, :limited, account:, limit: 100)
-
-        create(:consumption, account:, license:, meter:, amount: 15)
-
-        expect(ConsumptionRollup).to receive(:totals).once.and_call_original
-
-        first  = described_class.estimate([meter], license:)
-        second = described_class.estimate([meter], license:)
-
-        expect(first[meter.id]).to eq described_class.new(meter:, consumed: 15)
-        expect(second[meter.id]).to eq described_class.new(meter:, consumed: 15)
-      end
-
-      it 'should return an empty hash when given no meters' do
-        expect(ConsumptionRollup).to_not receive(:totals)
-
-        expect(described_class.estimate([], license:)).to eq({})
-      end
-    end
-
-    describe '.increment' do
-      it 'should advance the cached estimate' do
-        meter = create(:meter, :limited, account:, limit: 100)
-
-        described_class.estimate([meter], license:)
-        described_class.increment(meter, license:, by: 5, expected: 5)
-
-        usages = described_class.estimate([meter], license:)
-
-        expect(usages[meter.id].consumed).to eq 5
-      end
-
-      it 'should drop a stale estimate that expired before incrementing' do
-        meter = create(:meter, :limited, account:, limit: 100)
-
-        described_class.increment(meter, license:, by: 1, expected: 51)
-
-        expect(Rails.cache.read(described_class.cache_key(license, meter), raw: true)).to be_nil
       end
     end
   end

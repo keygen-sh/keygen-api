@@ -409,6 +409,89 @@ Feature: License consumptions relationship
     Then the response status should be "202"
     And sidekiq should have 1 "consumption" job
 
+  Scenario: Admin attempts to exceed the limit of a meter with queued consumptions
+    Given I am an admin of account "test1"
+    And the current account is "test1"
+    And the current account has 1 "license"
+    And the current account has 1 limited "meter"
+    And the current account has 1 "license-entitlement" for the first "license" and the first "entitlement"
+    And I use an authentication token
+    When I send a POST request to "/accounts/test1/licenses/$0/consumptions" with the following:
+      """
+      {
+        "data": [
+          {
+            "type": "consumptions",
+            "attributes": { "amount": 60 },
+            "relationships": {
+              "meter": { "data": { "type": "meters", "id": "$meters[0]" } }
+            }
+          }
+        ]
+      }
+      """
+    Then the response status should be "202"
+    When I send a POST request to "/accounts/test1/licenses/$0/consumptions" with the following:
+      """
+      {
+        "data": [
+          {
+            "type": "consumptions",
+            "attributes": { "amount": 41 },
+            "relationships": {
+              "meter": { "data": { "type": "meters", "id": "$meters[0]" } }
+            }
+          }
+        ]
+      }
+      """
+    Then the response status should be "422"
+    And sidekiq should have 1 "consumption" job
+    When I send a GET request to "/accounts/test1/licenses/$0/meters/$0"
+    Then the response status should be "200"
+    And the response body should be a "meter" with the following meta:
+      """
+      { "count": 60, "consumed": 60, "remaining": 40 }
+      """
+
+  Scenario: Admin attempts to consume a meter that is locked by another request
+    Given I am an admin of account "test1"
+    And the current account is "test1"
+    And the current account has 1 "license"
+    And the current account has 1 limited "meter"
+    And the current account has 1 "license-entitlement" for the first "license" and the first "entitlement"
+    And the current account has 1 "meter-counter" for the first "license" and the first "meter"
+    And the first "meter-counter" is locked by another request
+    And I use an authentication token
+    When I send a POST request to "/accounts/test1/licenses/$0/consumptions" with the following:
+      """
+      {
+        "data": [
+          {
+            "type": "consumptions",
+            "attributes": { "amount": 1 },
+            "relationships": {
+              "meter": { "data": { "type": "meters", "id": "$meters[0]" } }
+            }
+          }
+        ]
+      }
+      """
+    Then the response status should be "429"
+    And the response should contain the following headers:
+      """
+      { "Retry-After": "1" }
+      """
+    And the first error should have the following properties:
+      """
+      {
+        "title": "Too many requests",
+        "detail": "meter is being consumed by too many concurrent requests (retry, or consume in bulk)",
+        "code": "METER_CONTENTION"
+      }
+      """
+    And sidekiq should have 0 "consumption" jobs
+
   # Permissions
   Scenario: Admin attempts to consume a meter for a license of another account
     Given I am an admin of account "test2"
