@@ -81,3 +81,14 @@ Then /^the (?:account|user) should not receive an? "([^\"]*)" email$/ do |mailer
   end
   expect(received_any).to be false
 end
+
+Then /^the last webhook event should (not )?have a "([^\"]*)" in its meta$/ do |negated, key|
+  webhook_event = @account.webhook_events.reorder(:created_at).last
+  payload       = JSON.parse(webhook_event.payload)
+
+  if negated
+    expect(payload['meta'].to_h).to_not have_key key
+  else
+    expect(payload['meta'].to_h[key]).to be_present
+  end
+end
