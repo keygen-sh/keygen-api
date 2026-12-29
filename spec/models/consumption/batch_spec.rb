@@ -119,6 +119,18 @@ describe Consumption::Batch, :only_clickhouse, type: :model do
     expect { consume([meter, 1]) }.to change { ConsumptionWorker.jobs.size }.by(1)
   end
 
+  it 'should consume a meter regardless of the format of its ID' do
+    meter = create_meter(limit: 2)
+
+    consumptions = license.consume!(
+      [{ meter_id: meter.id.upcase }, { meter_id: meter.id.delete('-') }],
+      account:,
+    )
+
+    expect(consumptions.map(&:meter_id)).to eq [meter.id, meter.id]
+    expect(MeterCounter.find_by!(license:, meter:).consumed).to eq 2
+  end
+
   it 'should not consume a meter that is not attached' do
     attached = create_meter
     detached = create(:meter, account:)

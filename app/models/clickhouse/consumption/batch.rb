@@ -16,7 +16,9 @@ class Consumption
     def initialize(license:, consumptions:, account: license.account)
       @account      = account
       @license      = license
-      @consumptions = Array.wrap(consumptions).map { it.reverse_merge(amount: 1) }
+      @consumptions = Array.wrap(consumptions).map do
+        it.reverse_merge(amount: 1).merge(meter_id: normalize_id(it[:meter_id]))
+      end
     end
 
     def record!
@@ -55,6 +57,10 @@ class Consumption
     end
 
     private
+
+    # NB(ezekg) meters are matched by ID in ruby, which unlike postgres, is sensitive
+    #           to the case and format of a UUID
+    def normalize_id(id) = Meter.type_for_attribute(:id).cast(id) || id
 
     def resolve_meters!
       meter_ids = consumptions.pluck(:meter_id).uniq
