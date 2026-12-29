@@ -10,7 +10,7 @@ class MeterPolicy < ApplicationPolicy
     case bearer
     in role: Role(:admin | :developer | :sales_agent | :support_agent | :read_only | :product | :environment)
       allow!
-    in role: Role(:user | :license) if record.all? { it.entitlement_id.in?(bearer.entitlement_ids) }
+    in role: Role(:user | :license) if (record.map(&:entitlement_id) - bearer.entitlement_ids).empty?
       allow!
     else
       deny!
