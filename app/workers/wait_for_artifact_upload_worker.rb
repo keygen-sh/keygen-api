@@ -62,6 +62,14 @@ class WaitForArtifactUploadWorker < BaseWorker
       )
 
       ProcessOciImageWorker.perform_async(artifact.id)
+    in filetype: ReleaseFiletype(:tgz), engine: ReleaseEngine(:oci)
+      BroadcastEventService.call(
+        event: 'artifact.upload.processing',
+        account: artifact.account,
+        resource: artifact,
+      )
+
+      ProcessHelmChartWorker.perform_async(artifact.id)
     else
       artifact.update!(status: 'UPLOADED')
 
