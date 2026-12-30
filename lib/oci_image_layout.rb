@@ -197,13 +197,15 @@ module OciImageLayout
 
   # layout index is an index.json file
   class LayoutIndex < Descriptor
+    DEFAULT_MEDIA_TYPE = 'application/vnd.oci.image.index.v1+json'
+
     attr_reader :schema_version,
                 :media_type,
                 :manifests
 
     def initialize(io, layout:, **)
       data       = JSON.parse(io.read)
-      media_type = data['mediaType']
+      media_type = data['mediaType'] || DEFAULT_MEDIA_TYPE # media type is optional
 
       super(io, media_type:, layout:, **)
 

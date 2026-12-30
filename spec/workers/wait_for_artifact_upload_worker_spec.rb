@@ -357,6 +357,83 @@ describe WaitForArtifactUploadWorker do
         end
       end
     end
+
+    context 'when artifact is a helm chart' do
+      let(:artifact)  { create(:artifact, :helm_chart, :waiting, account:) }
+      let(:processor) { ProcessHelmChartWorker }
+
+      before do
+        Aws.config[:s3][:stub_responses][:get_object] = [{ body: file_fixture('hello-1.2.3.tgz').open }]
+      end
+
+      after do
+        processor.clear
+      end
+
+      it 'should emit processing and succeeded events' do
+        expect(BroadcastEventService).to receive(:call) { expect(it).to include(event: 'artifact.upload.processing') }.exactly(1).time
+        expect(BroadcastEventService).to receive(:call) { expect(it).to include(event: 'artifact.upload.succeeded') }.exactly(1).time
+
+        subject.perform_async(artifact.id)
+        subject.drain
+
+        processor.drain
+      end
+
+      it 'should process chart' do
+        subject.perform_async(artifact.id)
+
+        expect { subject.drain }.to change { processor.jobs.size }.from(0).to(1)
+          .and change { artifact.reload.status }.from('WAITING').to('PROCESSING')
+
+        expect { processor.drain }.to change { artifact.reload.status }.from('PROCESSING').to('UPLOADED')
+
+        expect(artifact.reload.manifest).to_not be nil
+      end
+
+      context 'when chart is invalid' do
+        before do
+          Aws.config[:s3][:stub_responses][:get_object] = [{ body: file_fixture('invalid-2.0.0.tgz').open }]
+        end
+
+        it 'should emit processing and failed events' do
+          expect(BroadcastEventService).to receive(:call) { expect(it).to include(event: 'artifact.upload.processing') }.exactly(1).time
+          expect(BroadcastEventService).to receive(:call) { expect(it).to include(event: 'artifact.upload.failed') }.exactly(1).time
+
+          subject.perform_async(artifact.id)
+          subject.drain
+
+          processor.drain
+        end
+
+        it 'should fail processing chart' do
+          subject.perform_async(artifact.id)
+
+          expect { subject.drain }.to change { processor.jobs.size }.from(0).to(1)
+            .and change { artifact.reload.status }.from('WAITING').to('PROCESSING')
+
+          expect { processor.drain }.to change { artifact.reload.status }.from('PROCESSING').to('FAILED')
+
+          expect(artifact.reload.manifest).to be nil
+        end
+      end
+    end
+
+    context 'when artifact is an oci image' do
+      let(:artifact)  { create(:artifact, :oci_image, :waiting, account:) }
+      let(:processor) { ProcessOciImageWorker }
+
+      after do
+        processor.clear
+      end
+
+      it 'should process image' do
+        subject.perform_async(artifact.id)
+
+        expect { subject.drain }.to change { processor.jobs.size }.from(0).to(1)
+          .and not_change { ProcessHelmChartWorker.jobs.size }
+      end
+    end
   end
 
   context 'when an artifact is processing' do

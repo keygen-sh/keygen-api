@@ -70,6 +70,15 @@ FactoryBot.define do
       arch     { nil }
     end
 
+    trait :helm_chart do
+      release  { build(:release, :oci, account:, environment:) }
+      filename { "#{release.name.underscore.parameterize}-#{release.version}.tgz" }
+      filesize { rand(1.kilobyte..1.megabyte) }
+      filetype { build(:filetype, key: 'tgz', account:) }
+      platform { nil }
+      arch     { nil }
+    end
+
     trait :with_manifest do
       after :create do |artifact|
         next if artifact.engine.nil?
