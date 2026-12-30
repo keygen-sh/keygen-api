@@ -42,6 +42,9 @@ class Permission < ApplicationRecord
 
     constraint.read
 
+    consumption.create
+    consumption.read
+
     engine.read
 
     entitlement.create
@@ -107,6 +110,11 @@ class Permission < ApplicationRecord
     machine.proofs.generate
     machine.read
     machine.update
+
+    meter.create
+    meter.delete
+    meter.read
+    meter.update
 
     package.create
     package.delete
@@ -201,6 +209,9 @@ class Permission < ApplicationRecord
 
     constraint.read
 
+    consumption.create
+    consumption.read
+
     engine.read
 
     entitlement.create
@@ -262,6 +273,11 @@ class Permission < ApplicationRecord
     machine.proofs.generate
     machine.read
     machine.update
+
+    meter.create
+    meter.delete
+    meter.read
+    meter.update
 
     package.create
     package.delete
@@ -360,6 +376,8 @@ class Permission < ApplicationRecord
 
     constraint.read
 
+    consumption.read
+
     engine.read
 
     entitlement.read
@@ -380,6 +398,8 @@ class Permission < ApplicationRecord
     license.validate
 
     machine.read
+
+    meter.read
 
     package.read
 
@@ -432,6 +452,9 @@ class Permission < ApplicationRecord
     channel.read
 
     constraint.read
+
+    consumption.create
+    consumption.read
 
     engine.read
 
@@ -487,6 +510,8 @@ class Permission < ApplicationRecord
     machine.proofs.generate
     machine.read
     machine.update
+
+    meter.read
 
     package.create
     package.delete
@@ -563,6 +588,9 @@ class Permission < ApplicationRecord
 
     constraint.read
 
+    consumption.create
+    consumption.read
+
     engine.read
 
     entitlement.read
@@ -593,6 +621,8 @@ class Permission < ApplicationRecord
     machine.proofs.generate
     machine.read
     machine.update
+
+    meter.read
 
     package.read
 
@@ -644,6 +674,9 @@ class Permission < ApplicationRecord
 
     constraint.read
 
+    consumption.create
+    consumption.read
+
     engine.read
 
     entitlement.read
@@ -664,6 +697,8 @@ class Permission < ApplicationRecord
     machine.proofs.generate
     machine.read
     machine.update
+
+    meter.read
 
     package.read
 

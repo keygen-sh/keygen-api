@@ -18,6 +18,7 @@ FactoryBot.define do
 
     request_log_retention_duration { nil }
     event_log_retention_duration   { nil }
+    consumption_retention_duration { nil }
 
     transient do
       stripe_plan do

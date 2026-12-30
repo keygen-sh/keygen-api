@@ -68,6 +68,10 @@ Then /^sidekiq should (?:have|process) (\d+) "([^\"]*)" jobs?(?: queued in ([.\d
   end
 end
 
+When /^sidekiq processes all "consumption" jobs$/ do
+  ConsumptionWorker.drain
+end
+
 Then /^the (?:account|user) should receive an? "([^\"]*)" email$/ do |mailer|
   received_any = enqueued_jobs_with(queue: 'mailers').any? do |job|
     job['arguments'].include? mailer.underscore.parameterize(separator: '_')

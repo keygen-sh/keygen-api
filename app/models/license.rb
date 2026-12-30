@@ -29,10 +29,12 @@ class License < ApplicationRecord
   has_many :licensees, through: :license_users, source: :user
   has_many :users, union_of: %i[licensees owner], inverse_of: :licenses
   has_many :license_entitlements, dependent: :delete_all
+  has_many :meter_counters, dependent: :delete_all
   has_many :policy_entitlements, through: :policy
   has_many :tokens, as: :bearer, dependent: :destroy_async
   has_many :sessions, as: :bearer, dependent: :destroy_async
   has_many :machines, dependent: :destroy_async
+  has_many :consumptions
   has_many :components, through: :machines
   has_many :processes, through: :machines
   has_many :releases, through: :product
@@ -769,6 +771,12 @@ class License < ApplicationRecord
         .or(
           entl.where(license_entitlements: { license_id: id })
         )
+  end
+
+  def meters = Meter.where(account_id:, entitlement_id: entitlements.reorder(nil).select(:id))
+
+  def consume!(consumptions, account: self.account)
+    Consumption::Batch.new(account:, license: self, consumptions:).record!
   end
 
   def entitled?(*entls)

@@ -1332,3 +1332,29 @@ Given /^there should be (\d+) "([^\"]*)"$/ do |count, model_name|
 
   expect(model.count).to eq count.to_i
 end
+
+Given /^the (\w+) "([^\"]*)" is locked by another request$/ do |named_index, resource|
+  record           = @account.send(resource.pluralize.underscore).send(named_index)
+  locked, @release = Queue.new, Queue.new
+
+  # NB(ezekg) a lock must be held by another connection to have any effect
+  @locker = Thread.new do
+    record.class.with_connection do
+      record.with_lock do
+        locked << true
+        @release.pop
+      end
+    end
+  end
+
+  locked.pop
+end
+
+# NB(ezekg) must release before our tables are truncated, otherwise we'd deadlock
+After do
+  next if
+    @locker.nil?
+
+  @release << true
+  @locker.join
+end

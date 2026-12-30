@@ -317,6 +317,29 @@ class ApplicationController < ActionController::API
     end
   end
 
+  def render_too_many_requests(*errors, **error)
+    skip_verify_authorized!
+
+    respond_to do |format|
+      format.any {
+        render status: :too_many_requests, json: {
+          meta: { id: request.request_id },
+          errors: errors.presence || [{
+            title: 'Too many requests',
+            detail: 'The request could not be completed because of too many requests',
+            **error,
+          }],
+        }
+      }
+      format.html {
+        render html: 'Too Many Requests', status: :too_many_requests
+      }
+      format.text {
+        head :too_many_requests
+      }
+    end
+  end
+
   def render_internal_server_error(*errors, **error)
     skip_verify_authorized!
 

@@ -6,6 +6,7 @@
   - [webhooks, 5]
   - [default, 4]
   - [mailers, 3]
+  - [meters, 3]
   - [billing, 2]
   - [system, 1] # Deprecated
   - [logs, 1]
