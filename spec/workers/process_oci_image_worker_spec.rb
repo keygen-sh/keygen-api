@@ -187,6 +187,63 @@ describe ProcessOciImageWorker do
     end
   end
 
+  context 'when artifact is a valid chart' do
+    let(:chart_fixture) { 'hello-1.2.3.tar' } # index.json does not have a media type
+    let(:chart_tarball) { file_fixture(chart_fixture).open }
+
+    before do
+      Aws.config = { s3: { stub_responses: { get_object: [{ body: chart_tarball }] } } }
+    end
+
+    context 'when artifact is processing' do
+      let(:artifact) { create(:artifact, :oci_image, :processing, account:) }
+
+      it 'should change artifact status' do
+        expect { subject.perform_async(artifact.id) }.to change { artifact.reload.status }.to('UPLOADED')
+      end
+
+      it 'should store manifests' do
+        expect { subject.perform_async(artifact.id) }.to change { artifact.reload.manifests }
+
+        expect(artifact.manifests).to satisfy { |manifests|
+          manifests in [
+            ReleaseManifest(content_path: 'blobs/sha256/03f0047673be706d979e4f07351226d92d3aa6dc017e93a46813ec1366ddd52a', content_digest: 'sha256:03f0047673be706d979e4f07351226d92d3aa6dc017e93a46813ec1366ddd52a', content_type: 'application/vnd.oci.image.manifest.v1+json', content_length: 567, content: String),
+          ]
+        }
+      end
+
+      context 'when blobs are not uploaded' do
+        before do
+          Aws.config[:s3][:stub_responses][:head_object] = [Aws::S3::Errors::NotFound]
+        end
+
+        it 'should store blobs' do
+          expect { subject.perform_async(artifact.id) }.to change { artifact.reload.descriptors }
+
+          expect(artifact.descriptors).to satisfy { |descriptors|
+            descriptors in [
+              ReleaseDescriptor(content_path: 'oci-layout',                                                                    content_type: 'application/vnd.oci.layout.header.v1+json',           content_digest: 'sha256:18f0797eab35a4597c1e9624aa4f15fd91f6254e5538c1e0d193b2a95dd4acc6', content_length: 30),
+              ReleaseDescriptor(content_path: 'index.json',                                                                    content_type: 'application/vnd.oci.image.index.v1+json',             content_digest: 'sha256:ad10e47c11981fd1846ce95e7a7d9ce04b0a5148553c709b8824027f8ca18e95', content_length: 246),
+              ReleaseDescriptor(content_path: 'blobs/sha256/03f0047673be706d979e4f07351226d92d3aa6dc017e93a46813ec1366ddd52a', content_type: 'application/vnd.oci.image.manifest.v1+json',          content_digest: 'sha256:03f0047673be706d979e4f07351226d92d3aa6dc017e93a46813ec1366ddd52a', content_length: 567),
+              ReleaseDescriptor(content_path: 'blobs/sha256/ceb6772763d23bf9e168ed86f39be9c08412974d491485b9e6ee7d2b9fc1406e', content_type: 'application/vnd.cncf.helm.chart.content.v1.tar+gzip', content_digest: 'sha256:ceb6772763d23bf9e168ed86f39be9c08412974d491485b9e6ee7d2b9fc1406e', content_length: 374),
+              ReleaseDescriptor(content_path: 'blobs/sha256/d2484bad3fca4dfb9c2f076d9a4c4400d989a4cda523c51965b793ea032c69d6', content_type: 'application/vnd.cncf.helm.config.v1+json',            content_digest: 'sha256:d2484bad3fca4dfb9c2f076d9a4c4400d989a4cda523c51965b793ea032c69d6', content_length: 126),
+            ]
+          }
+        end
+
+        it 'should upload blobs' do
+          expect { subject.perform_async(artifact.id) }.to upload(
+            { key: %r{oci-layout},                                                                    content_type: 'application/vnd.oci.layout.header.v1+json',           content_length: 30 },
+            { key: %r{index.json},                                                                    content_type: 'application/vnd.oci.image.index.v1+json',             content_length: 246 },
+            { key: %r{blobs/sha256/03f0047673be706d979e4f07351226d92d3aa6dc017e93a46813ec1366ddd52a}, content_type: 'application/vnd.oci.image.manifest.v1+json',          content_length: 567 },
+            { key: %r{blobs/sha256/ceb6772763d23bf9e168ed86f39be9c08412974d491485b9e6ee7d2b9fc1406e}, content_type: 'application/vnd.cncf.helm.chart.content.v1.tar+gzip', content_length: 374 },
+            { key: %r{blobs/sha256/d2484bad3fca4dfb9c2f076d9a4c4400d989a4cda523c51965b793ea032c69d6}, content_type: 'application/vnd.cncf.helm.config.v1+json',            content_length: 126 },
+          )
+        end
+      end
+    end
+  end
+
   context 'when artifact is an invalid image' do
     let(:image_tarball) { file_fixture('invalid-1.2.3.tar').open }
 

@@ -71,8 +71,8 @@ Keygen Enterprise Edition (EE):
   test environments, to a sandbox, to QA, to production.
 - **Permissions**: enterprise-grade roles and permissions.
 - **Import/export**: migrate from Keygen Cloud to Keygen EE (and vice-versa).
-- **OCI/Docker**: license and distribute private container images via Keygen's
-  license-gated, OCI-compliant container registry.
+- **OCI/Docker**: license and distribute private container images and Helm charts
+  via Keygen's license-gated, OCI-compliant container registry.
 - **SSO/SAML**: support for SSO/SAML.
 
 In addition, Keygen EE customers are entitled to dedicated self-hosting
